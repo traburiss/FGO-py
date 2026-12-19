@@ -1,4 +1,4 @@
-import os,re,shutil,threading,time,cv2,numpy
+import os,re,shutil,socket,subprocess,sys,threading,time,cv2,numpy
 from airtest.core.android.adb import ADB
 from airtest.core.android.android import Android as Airtest
 from airtest.core.android.constant import CAP_METHOD
@@ -9,6 +9,85 @@ logger=getLogger('Android')
 if adb:=shutil.which('adb'):
     logger.warning(f'Using Adb in PATH: {adb}')
     ADB.builtin_adb_path=staticmethod(lambda:adb)
+try:logger.info(f'Using Adb: {ADB.get_adb_path()}')
+except Exception as e:logger.warning(f'Failed to locate Adb: {e}')
+
+_mumuPattern=re.compile(r'mumu',re.I)
+_mumuCache={}
+
+def _localIps():
+    ips=['127.0.0.1']
+    try:
+        with socket.socket(socket.AF_INET,socket.SOCK_DGRAM)as s:
+            s.connect(('10.255.255.255',1))
+            ip=s.getsockname()[0]
+        if ip and ip not in ips:ips.append(ip)
+    except OSError:pass
+    return ips
+
+def parseLsofListen(output,pattern=_mumuPattern):
+    ports=set()
+    command=None
+    for line in output.splitlines():
+        if line.startswith('c'):command=line[1:]
+        elif line.startswith('n') and command and pattern.search(command):
+            if m:=re.search(r':(\d+)$',line[1:]):ports.add(int(m.group(1)))
+    return ports
+
+def parseNetstatListen(output,pids):
+    ports=set()
+    for line in output.splitlines():
+        parts=line.split()
+        if len(parts)>=5 and parts[0].upper()=='TCP' and parts[3].upper()=='LISTENING' and parts[4]in pids:
+            if m:=re.search(r':(\d+)$',parts[1]):ports.add(int(m.group(1)))
+    return ports
+
+def _listeningPortsOf(processPattern=_mumuPattern):
+    ports=set()
+    try:
+        if sys.platform=='win32':
+            output=subprocess.run(['tasklist','/FO','CSV','/NH'],capture_output=True,timeout=5).stdout.decode('gbk','ignore')
+            import csv,io
+            pids={row[1]for row in csv.reader(io.StringIO(output))if len(row)>1 and processPattern.search(row[0])}
+            if not pids:return ports
+            output=subprocess.run(['netstat','-ano','-p','tcp'],capture_output=True,timeout=5).stdout.decode('gbk','ignore')
+            return parseNetstatListen(output,pids)
+        if shutil.which('lsof'):
+            output=subprocess.run(['lsof','-nP','-iTCP','-sTCP:LISTEN','-F','pcn','+c','0'],capture_output=True,text=True,timeout=5).stdout
+            return parseLsofListen(output,processPattern)
+    except Exception as e:logger.debug(f'Enumerate listening ports of emulator failed: {e}')
+    return ports
+
+def mumuEndpoints():
+    if env:=os.environ.get('FGO_MUMU_ADB',''):
+        return[i if ':'in i else f'127.0.0.1:{i}'for i in env.split(',')if i]
+    return sorted({f'{host}:{port}'for host in _localIps()for port in _listeningPortsOf()})
+
+def discoverMuMu(ttl=30,refresh=False):
+    # Connect every reachable MuMu adb endpoint known to (or found by) us and return those online.
+    # Results (including an empty one) are cached since enumDevices is called on every GUI dialog / CLI completion.
+    now=time.time()
+    if not refresh and _mumuCache.get('done')and now-_mumuCache.get('time',0)<ttl:return list(_mumuCache['value'])
+    adb=ADB()
+    endpoints=mumuEndpoints()
+    serials=[]
+    if endpoints:
+        from concurrent.futures import ThreadPoolExecutor
+        def connect(serial):
+            try:return serial,adb.cmd('connect '+serial,device=False,timeout=2)
+            except Exception as e:
+                logger.debug(f'MuMu connect {serial} failed: {e}')
+                return serial,None
+        with ThreadPoolExecutor(max_workers=min(8,len(endpoints)))as pool:
+            for serial,result in pool.map(connect,endpoints):
+                if result:logger.info(f'MuMu connect {serial}: {result.strip()}')
+    for _ in range(5 if endpoints else 0):
+        try:serials=[i for i,_ in adb.devices('device')if i in endpoints]
+        except Exception as e:logger.debug(f'MuMu device refresh failed: {e}')
+        if serials:break
+        time.sleep(.3)
+    _mumuCache.update(time=time.time(),value=tuple(serials),done=True)
+    return serials
 
 class Android(Airtest):
     def __init__(self,serial=None,**kwargs):
@@ -32,7 +111,11 @@ class Android(Airtest):
         self.name=None
         return False
     @staticmethod
-    def enumDevices():return[i for i,_ in ADB().devices('device')]
+    def enumDevices():
+        try:return[i for i,_ in ADB().devices('device')]
+        except Exception as e:
+            logger.warning(f'List adb devices failed: {e}')
+            return[]
     def adjustOffset(self):
         self.render=[round(i)for i in self.get_render_resolution(True,self.package)]
         self.scale,self.border=(720/self.render[3],(round(self.render[2]-self.render[3]*16/9)>>1,0))if self.render[2]*9>self.render[3]*16 else(1280/self.render[2],(0,round(self.render[3]-self.render[2]*9/16)>>1))

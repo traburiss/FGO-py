@@ -1,4 +1,4 @@
-from fgoAndroid import Android
+from fgoAndroid import Android,discoverMuMu
 from fgoDetect import setup
 from fgoLogging import getLogger
 from fgoSchedule import schedule
@@ -27,6 +27,12 @@ def bs5(*args):
     import os,re,winreg
     with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,r'SOFTWARE\BlueStacks_nxt')as key:dir=winreg.QueryValueEx(key,'UserDefinedDir')[0]
     with open(os.path.join(dir,'bluestacks.conf'))as f:return'127.0.0.1:'+re.search(rf'bst\.instance\.{"_".join(args)}\.status\.adb_port="(\d*)"',f.read()).group(1)
+@regHelper
+def mumu(*args):
+    logger.info('MuMu discovery requested manually via /mumu')
+    serials=discoverMuMu(refresh=True)
+    if not serials:raise RuntimeError('No MuMu adb device found')
+    return serials[int(args[0])if args else 0]
 
 class Device:
     def __init__(self,name=None):

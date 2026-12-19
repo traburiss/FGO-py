@@ -22,3 +22,6 @@ Log*.txt
 fgoConfig.json
 launch*
 halt*
+/.idea/
+/.tmp_ref/
+.DS_Store

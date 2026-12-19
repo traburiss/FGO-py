@@ -53,6 +53,42 @@ def guardian():
             fgoDevice.device.press('K')
         prev=XDetect.cache
 threading.Thread(target=guardian,daemon=True,name='Guardian').start()
+def waitTurnBegin(timeout=15):
+    end=time.time()+timeout
+    while not Detect().isTurnBegin():
+        if time.time()>end:
+            logger.warning('Wait for turn begin timeout')
+            return False
+    return True
+def waitSkillResult(timeout=10):
+    # Poll until the pressed skill resolves instead of checking a single fixed-delay screenshot.
+    # Returns (state,targetCount): none=skill unavailable, failed=cast failed, target=target selection shown, ok=done
+    start=time.time()
+    idleSince=None
+    sawBusy=False
+    accelerated=False
+    confirmAttempts=0
+    while True:
+        d=Detect(.3)
+        if d.isSkillNone():
+            if confirmAttempts<2 and d.isSkillConfirm():
+                confirmAttempts+=1
+                fgoDevice.device.touch((840,422))
+                continue
+            else:return'none',0
+        if d.isSkillCastFailed():return'failed',0
+        if t:=d.getSkillTargetCount():return'target',t
+        if d.isTurnBegin():
+            if sawBusy:return'ok',0
+            idleSince=idleSince or time.time()
+            if time.time()-idleSince>1.2:return'ok',0
+        else:
+            sawBusy=True
+            idleSince=None
+            if not accelerated:
+                accelerated=True
+                fgoDevice.device.press('\x08')
+        if time.time()-start>timeout:return'timeout',0
 class Farming:
     def __init__(self):
         self.logger=getLogger('Farming')
@@ -222,7 +258,7 @@ class ClassicTurn:
             _,cast,arg=min(s,key=lambda x:x[0])
             [self.castServantSkill,self.castMasterSkill][cast](*arg)
             fgoDevice.device.perform('\x08',(700,))
-            while not Detect().isTurnBegin():pass
+            waitTurnBegin()
             Detect(.5)
     @logit(logger,logging.INFO)
     def selectCard(self):return''.join((lambda hougu,sealed,color,resist,critical:(fgoDevice.device.perform('\x67\x68\x69\x64\x65\x66'[numpy.argmax([Detect.cache.getEnemyHp(i)for i in range(6)])],(500,))if any(hougu)or self.stageTurn==1 else 0,['678'[i]for i in sorted((i for i in range(3)if hougu[i]),key=lambda x:self.getHouguInfo(x,1))]+['12345'[i]for i in sorted(range(5),key=(lambda x:-color[x]*resist[x]*(not sealed[x])*(1+critical[x])))]if any(hougu)else(lambda group:['12345'[i]for i in(lambda choice:choice+tuple({0,1,2,3,4}-set(choice)))(logger.debug('cardRank'+','.join(('  'if i%5 else'\n')+f'({j}, {k:5.2f})'for i,(j,k)in enumerate(sorted([(card,(lambda colorChain,firstCardBonus:sum((firstCardBonus+[1.,1.2,1.4][i]*color[j])*(1+critical[j])*resist[j]*(not sealed[j])for i,j in enumerate(card))+(not any(sealed[i]for i in card))*(4.8*colorChain+(firstCardBonus+1.)*(3 if colorChain else 1.8)*(len({group[i]for i in card})==1)*resist[card[0]]))(len({color[i]for i in card})==1,.3*(color[card[0]]==1.1)))for card in permutations(range(5),3)],key=lambda x:-x[1]))))or max(permutations(range(5),3),key=lambda card:(lambda colorChain,firstCardBonus:sum((firstCardBonus+[1.,1.2,1.4][i]*color[j])*(1+critical[j])*resist[j]*(not sealed[j])for i,j in enumerate(card))+(not any(sealed[i]for i in card))*(4.8*colorChain+(firstCardBonus+1.)*(3 if colorChain else 1.8)*(len({group[i]for i in card})==1)*resist[card[0]]))(len({color[i]for i in card})==1,.3*(color[card[0]]==1.1))))])(Detect.cache.getCardGroup()))[1])([self.servant[i]<6 and j and(t:=self.getHouguInfo(i,0))and self.stage>=min(t,self.stageTotal)for i,j in enumerate(Detect().isHouguReady())],Detect.cache.isCardSealed(),[[.8,1.,1.1][i]for i in Detect.cache.getCardColor()],[[1.,1.7,.6][i]for i in Detect.cache.getCardResist()],[i/10 for i in Detect.cache.getCardCriticalRate()]))
@@ -230,13 +266,16 @@ class ClassicTurn:
     def getHouguInfo(self,pos,arg):return self.friendInfo[1][arg]if self.friend[pos]and self.friendInfo[1][arg]>=0 else self.houguInfo[self.orderChange[self.servant[pos]]][arg]
     def castServantSkill(self,pos,skill):
         fgoDevice.device.press(('ASD','FGH','JKL')[pos][skill])
-        if Detect(.7).isSkillNone():
-            logger.warning(f'Skill {pos} {skill} Disabled')
+        state,t=waitSkillResult()
+        if state=='none':
+            logger.warning(f'Skill {pos} {skill} Disabled (if the game enabled "Confirm Skill Use"/技能使用确认, turn it off in Battle Menu)')
             self.countDown[0][pos][skill]=999
-        elif Detect(.7).isSkillCastFailed():
-            self.countDown[pos][skill]=1
+        elif state=='failed':
+            logger.warning(f'Skill {pos} {skill} Cast Failed')
+            self.countDown[0][pos][skill]=1
             fgoDevice.device.press('J')
-        elif t:=Detect.cache.getSkillTargetCount():fgoDevice.device.perform(['3333','2244','3234'][t-1][self.getSkillInfo(pos,skill,2)],(300,))
+        elif state=='target':fgoDevice.device.perform(['3333','2244','3234'][t-1][self.getSkillInfo(pos,skill,2)],(300,))
+        elif state=='timeout':logger.warning(f'Skill {pos} {skill} Timeout')
     def castMasterSkill(self,skill):
         self.countDown[1][skill]=15
         fgoDevice.device.perform('Q'+'WER'[skill],(300,300))
@@ -247,7 +286,7 @@ class ClassicTurn:
                 fgoDevice.device.perform(('TYUIOP'[p],'TYUIOP'[self.masterSkill[2][3]-max(self.servant)+1],'Z'),(300,300,2600))
                 self.orderChange[self.masterSkill[2][2]-1],self.orderChange[self.masterSkill[2][3]-1]=self.orderChange[self.masterSkill[2][3]-1],self.orderChange[self.masterSkill[2][2]-1]
                 fgoDevice.device.perform('\x08',(2300,))
-                while not Detect().isTurnBegin():pass
+                waitTurnBegin()
                 self.friend=[Detect(.5).isServantFriend(0),Detect.cache.isServantFriend(1),Detect.cache.isServantFriend(2)]
                 Detect.cache.setupServantDead(self.friend)
             elif t:=Detect(.5).getSkillTargetCount():fgoDevice.device.perform(['3333','2244','3234'][t-1][self.masterSkill[skill][2]],(300,))
@@ -266,6 +305,7 @@ class Turn:
             for i in(i for i in range(3)if Detect.cache.isServantDead(i)):
                 self.servant[i]=(lambda x:(x,)+servantData.get(x,(0,0,0,0,(0,0),((0,0),(0,0),(0,0)))))(Detect.cache.getFieldServant(i))
                 self.countDown[0][i]=[0,0,0]
+        if not all(i[0]for i in self.servant):logger.warning(f'Unrecognized servants: {[i[0]for i in self.servant]}')
         logger.info(f'Turn {turn} Stage {self.stage} StageTurn {self.stageTurn} {[i[0]for i in self.servant]}')
         if self.stageTurn==1:self.enemy=[2,0,5][Detect.cache.setupEnemyGird()]
         self.enemy=[Detect.cache.getEnemyHp(i)for i in range(6)]
@@ -274,6 +314,10 @@ class Turn:
         fgoDevice.device.perform(self.selectCard(),(300,300,2300,1300,6000))
     def dispatchSkill(self):
         self.countDown=[[[max(0,j-1)for j in i]for i in self.countDown[0]],[max(0,i-1)for i in self.countDown[1]]]
+        for i in range(3):
+            for j in range(3):
+                if self.servant[i][0]and self.servant[i][6][j][0]:
+                    logger.debug(f'Skill {i} {j} type {self.servant[i][6][j]} countDown {self.countDown[0][i][j]} ready {Detect.cache.isSkillReady(i,j)}')
         while skill:=[(0,i,j)for i in range(3)for j in range(3)if not self.countDown[0][i][j]and self.servant[i][0]and self.servant[i][6][j][0]and Detect.cache.isSkillReady(i,j)]: # +[(1,i)for i in range(3)if self.countDown[1][i]==0]:
             for i in skill:
                 if i[0]==0:
@@ -402,23 +446,27 @@ class Turn:
         return''.join(['12345678'[i]for i in hougu+card+list({0,1,2,3,4}-set(card))])
     def castServantSkill(self,pos,skill,target):
         fgoDevice.device.press(('ASD','FGH','JKL')[pos][skill])
-        if Detect(.7).isSkillNone():
-            logger.warning(f'Skill {pos} {skill} Disabled')
+        state,t=waitSkillResult()
+        if state=='none':
+            logger.warning(f'Skill {pos} {skill} Disabled (if the game enabled "Confirm Skill Use"/技能使用确认, turn it off in Battle Menu)')
             self.countDown[0][pos][skill]=999
             fgoDevice.device.press('\x08')
-        elif Detect.cache.isSkillCastFailed():
+        elif state=='failed':
             logger.warning(f'Skill {pos} {skill} Cast Failed')
             self.countDown[0][pos][skill]=1
             fgoDevice.device.press('J')
-        elif t:=Detect.cache.getSkillTargetCount():fgoDevice.device.perform(['3333','2244','3234'][t-1][f-5 if(f:=self.servant[pos][6][skill][1])in{6,7,8}else target]+'\x08',(300,700))
+        elif state=='target':fgoDevice.device.perform(['3333','2244','3234'][t-1][f-5 if(f:=self.servant[pos][6][skill][1])in{6,7,8}else target]+'\x08',(300,700))
+        elif state=='timeout':
+            logger.warning(f'Skill {pos} {skill} Timeout')
+            fgoDevice.device.press('\x08')
         else:fgoDevice.device.perform('\x08',(700,))
-        while not Detect().isTurnBegin():pass
+        waitTurnBegin()
         Detect(.5)
     def castMasterSkill(self,skill,target):
         self.countDown[1][skill]=15
         fgoDevice.device.perform('Q'+'WER'[skill],(300,300))
         if t:=Detect(.4).getSkillTargetCount():fgoDevice.device.perform(['3333','2244','3234'][t-1][target],(300,))
-        while not Detect().isTurnBegin():pass
+        waitTurnBegin()
         Detect(.5)
 class Battle:
     def __init__(self,turnClass=Turn):
