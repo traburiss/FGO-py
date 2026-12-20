@@ -635,8 +635,11 @@ class Operation(list,Main):
                 need=self.apLookup.get(quest,23)*times
                 ap=Detect.cache.getAp()
                 if(seconds:=max(need-ap,0)*300)>0:
-                    logger.warning(f'AP not enough for {quest}: need {need}, have {ap}, sleep {seconds:.0f}s')
-                    schedule.sleep(seconds)
+                    if self.appleTotal:
+                        logger.warning(f'AP not enough for {quest}: need {need}, have {ap}, use apple')
+                    else:
+                        logger.warning(f'AP not enough for {quest}: need {need}, have {ap}, sleep {seconds:.0f}s')
+                        schedule.sleep(seconds)
             super().__call__(quest[-1],self.battleCount+times if times else None)
     def prepare(self):pass
     def getAp(self):return sum(self.apLookup.get(i,23)*j for i,j in self)
