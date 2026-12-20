@@ -14,7 +14,7 @@ class Operation(list):
         self.defeated=0
         self.battleTurn=4
         self.battleTime=20
-        self.material={'Bone':2}
+        self.material={'EvilBone':2}
         self.start=0
 
 class StatusTest(unittest.TestCase):
@@ -29,7 +29,7 @@ class StatusTest(unittest.TestCase):
         self.assertIn('当前关卡:',text)
         self.assertIn('队列剩余: 1 个关卡',text)
         self.assertIn('战斗: 1/3',text)
-        self.assertIn('Bonex2',text)
+        self.assertIn('凶骨x2',text)
         self.assertIn('平均: 4.0 回合 / 20s',text)
 
     def testIdleAndLastResult(self):

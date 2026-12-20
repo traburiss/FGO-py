@@ -20,7 +20,7 @@ class NotifyTest(unittest.TestCase):
             return FakeResponse()
         fake.post.side_effect=post
         cfg=self.makeConfig()
-        result={'type':'Main','battle':2,'defeated':0,'turnPerBattle':3.5,'timePerBattle':12.0,'time':24.0,'material':{'Bone':3}}
+        result={'type':'Main','battle':2,'defeated':0,'turnPerBattle':3.5,'timePerBattle':12.0,'time':24.0,'material':{'EvilBone':3}}
         with mock.patch.object(fgoNotify,'requests',fake):
             self.assertEqual(fgoNotify.notify(cfg,'Done',result,'emulator-5554'),[True])
         url,kw=calls[0]
@@ -28,7 +28,7 @@ class NotifyTest(unittest.TestCase):
         self.assertEqual(kw['data']['chat_id'],'CHAT')
         self.assertIn('FGO-py ✅ 完成',kw['data']['text'])
         self.assertIn('结果: Done',kw['data']['text'])
-        self.assertIn('Bonex3',kw['data']['text'])
+        self.assertIn('凶骨x3',kw['data']['text'])
         self.assertEqual(kw['proxies'],{'http':'http://127.0.0.1:7890','https':'http://127.0.0.1:7890'})
 
     def testGlobalProxyAndCustomDomain(self):

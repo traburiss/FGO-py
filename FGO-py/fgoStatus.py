@@ -1,4 +1,5 @@
 import time,threading
+from fgoNotify import materialName
 _lock=threading.Lock()
 _current=None
 _last=None
@@ -63,7 +64,7 @@ def formatStatus():
             tp=getattr(obj,'turnProc',None)
             if tp is not None and hasattr(tp,'stage')and hasattr(tp,'stageTurn'):lines.append(f'阶段: 第{tp.stage}面 第{tp.stageTurn}回合')
         if material:=getattr(obj,'material',None):
-            if isinstance(material,dict)and material:lines.append('素材: '+', '.join(f'{k}x{v}'for k,v in material.items()))
+            if isinstance(material,dict)and material:lines.append('素材: '+', '.join(f'{materialName(k)}x{v}'for k,v in material.items()))
     sched=_scheduleStatus()
     if sched:lines.append(f'暂停: {"是"if sched.get("paused")else"否"} · 预约停止: {sched.get("stopLater") or "未设置"}')
     try:

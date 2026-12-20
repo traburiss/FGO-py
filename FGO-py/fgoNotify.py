@@ -6,6 +6,22 @@ try:
 except Exception:
     requests=None
 
+MATERIAL_NAMES={
+    'ProofOfHero':'英雄之证','EvilBone':'凶骨','DragonFang':'龙之牙','VoidsDust':'虚影之尘','FoolsChain':'愚者之锁',
+    'DeadlyPoisonousNeedle':'万死的毒针','MysticSpinalFluid':'魔术髓液','StakeOfWailingNight':'宵泣之铁桩','MysticGunpowder':'振荡火药','SmallBellOfAbsolution':'赦免的小钟',
+    'TwilightCeremonialBlade':'黄昏的仪式剑','UnforgettableAshes':'不忘之灰','ObsidianEdge':'黑曜锐刃','VestigeOfMadness':'疯狂的残渣','SeedOfYggdrassil':'世界树之种',
+    'GhostLantern':'鬼魂提灯','OctupletCrystals':'八连双晶','SerpentJewel':'蛇之宝玉','PhoenixFeather':'凤凰羽毛','EternalGear':'无间齿轮',
+    'ForbiddenPage':'禁断书页','HomunculusBaby':'人工生命体幼体','MeteorHorseshoe':'陨蹄铁','GreatKnightMedal':'大骑士勋章','ShellOfReminiscence':'追忆的贝壳',
+    'RefinedMagatama':'枯淡勾玉','EternalIce':'永远结冰','GiantsRing':'巨人的戒指','AuroraSteel':'极光之钢','SoundlessBell':'闲古铃',
+    'ArrowheadOfMalice':'祸罪之箭头','CrownOfSilveryLight':'光银之冠','DivineSpiritron':'神脉灵子','BallOfRainbowThread':'虹之线球','ScalesOfFantasy':'梦幻的鳞粉',
+    'Sunscale':'太阳皮','EtherPhotonConverger':'以太收光体','FlowerOfTheEnd':'终之花','ClawOfChaos':'混沌之爪','HeartOfTheForeignGod':'蛮神心脏',
+    'DragonsReverseScale':'龙之逆鳞','SpiritRoot':'精灵根','WarhorsesYoungHorn':'战马的幼角','TearstoneOfBlood':'血之泪石','BlackBeastGrease':'黑兽脂',
+    'LampOfEvilSealing':'封魔之灯','ScarabOfWisdom':'智慧之圣甲虫像','PrimordialLanugo':'起源的胎毛','CursedBeastGallstone':'咒兽胆石','MysteriousDivineWine':'奇奇神酒',
+    'ReactorCoreOfDawn':'晓光炉心','TsukumoMirror':'九十九镜','EggOfTruth':'真理之卵','FragmentOfATwinklingStar':'煌星碎片','FruitOfEternity':'悠久果实',
+    'FlamingOniLanternPlant':'鬼炎鬼灯','GoldenCauldron':'黄金釜',
+}
+def materialName(key):return MATERIAL_NAMES.get(key,key)
+
 def _formatResult(result):
     if not isinstance(result,dict):return[]
     lines=[]
@@ -14,10 +30,10 @@ def _formatResult(result):
             lines.append(f'战斗: {result.get("battle",0)} 场 (失败 {result.get("defeated",0)})')
             lines.append(f'平均: {result.get("turnPerBattle",0):.1f} 回合 / {result.get("timePerBattle",0):.0f}s')
             lines.append(f'总用时: {result.get("time",0):.0f}s')
-            if result.get('material'):lines.append('素材: '+', '.join(f'{k}x{v}'for k,v in result['material'].items()))
+            if result.get('material'):lines.append('素材: '+', '.join(f'{materialName(k)}x{v}'for k,v in result['material'].items()))
         case'Battle':
             lines.append(f'回合: {result.get("turn",0)}, 用时: {result.get("time",0):.0f}s')
-            if result.get('material'):lines.append('素材: '+', '.join(f'{k}x{v}'for k,v in result['material'].items()))
+            if result.get('material'):lines.append('素材: '+', '.join(f'{materialName(k)}x{v}'for k,v in result['material'].items()))
         case'SummonHistory':
             lines.append(f'抽卡记录: {result.get("value",0)} 条, 文件: {result.get("file")}')
     return lines
