@@ -51,8 +51,9 @@ class Bot(threading.Thread):
                 if updates:self.offset=max(u['update_id']for u in updates)+1
         except Exception as e:logger.warning(f'Telegram bot start failed: {e}')
         try:
-            telegramCall(self.config,self.param,'setMyCommands',post=True,timeout=10,data={'commands':json.dumps([{'command':'status','description':'查询当前任务状态'},{'command':'help','description':'显示帮助'}])})
-        except Exception:pass
+            resp=telegramCall(self.config,self.param,'setMyCommands',post=True,timeout=10,data={'commands':json.dumps([{'command':'status','description':'查询当前任务状态'},{'command':'help','description':'显示帮助'},{'command':'start','description':'显示帮助'}])})
+            if not resp.ok:logger.warning(f'Telegram setMyCommands failed: HTTP {resp.status_code}: {resp.text[:200]}')
+        except Exception as e:logger.warning(f'Telegram setMyCommands failed: {e}')
         backoff=5
         while True:
             try:
