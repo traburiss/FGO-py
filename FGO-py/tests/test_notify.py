@@ -63,4 +63,23 @@ class NotifyTest(unittest.TestCase):
         with mock.patch.object(fgoNotify,'requests',fake):
             self.assertEqual(fgoNotify.notify(self.makeConfig(),'Done'),[False])
 
+    def testChatNotFoundHint(self):
+        fake=mock.Mock()
+        fake.post.return_value=FakeResponse(ok=False,status_code=400,text='{"ok":false,"description":"Bad Request: chat not found"}')
+        with mock.patch.object(fgoNotify,'requests',fake):
+            self.assertEqual(fgoNotify.notify(self.makeConfig(),'Done'),[False])
+
+    def testListChats(self):
+        class Resp:
+            ok=True
+            def json(self):
+                return{'ok':True,'result':[{'message':{'chat':{'id':123,'type':'private','first_name':'A'}}},{'message':{'chat':{'id':123,'type':'private'}}}]}
+        fake=mock.Mock()
+        fake.get.return_value=Resp()
+        with mock.patch.object(fgoNotify,'requests',fake):
+            chats=fgoNotify.listChats(self.makeConfig())
+        self.assertEqual(len(chats),1)
+        self.assertEqual(chats[0]['id'],123)
+        self.assertEqual(fake.get.call_args[0][0],'https://api.telegram.org/botTOKEN/getUpdates')
+
 if __name__=='__main__':unittest.main()

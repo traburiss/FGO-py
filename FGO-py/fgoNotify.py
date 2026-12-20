@@ -37,8 +37,32 @@ def _telegram(param,title,content,proxy=None):
         if proxy and str(proxy).startswith('socks')and'Missing dependencies for SOCKS support'in str(e):
             raise RuntimeError('SOCKS proxy needs PySocks, run: pip install PySocks')from e
         raise
-    if not resp.ok:raise RuntimeError(f'HTTP {resp.status_code}: {resp.text[:200]}')
+    if not resp.ok:
+        message=f'HTTP {resp.status_code}: {resp.text[:200]}'
+        if 'chat not found'in resp.text.lower():message+=' (请先给机器人发一条 /start 消息,再用 notify -l 查看 getUpdates 返回的 message.chat.id)'
+        raise RuntimeError(message)
     return True
+
+def listChats(config):
+    chats={}
+    for param in config.get('notifyParam')or[]:
+        try:
+            if not isinstance(param,dict):continue
+            if (param.get('provider')or'telegram').lower()!='telegram':continue
+            token=param.get('token')or''
+            if not token:continue
+            api=(param.get('api_domain')or'https://api.telegram.org').rstrip('/')
+            proxy=param.get('proxy')or config.get('notifyProxy')or None
+            proxies={'http':proxy,'https':proxy}if proxy else None
+            resp=requests.get(f'{api}/bot{token}/getUpdates',proxies=proxies,timeout=param.get('timeout',10))
+            if not resp.ok:raise RuntimeError(f'HTTP {resp.status_code}: {resp.text[:200]}')
+            for update in resp.json().get('result',[]):
+                for key in('message','edited_message','channel_post','edited_channel_post','my_chat_member'):
+                    chat=(update.get(key)or{}).get('chat')
+                    if chat and chat.get('id')not in chats:chats[chat.get('id')]=chat
+        except Exception as e:
+            logger.warning(f'List chats failed: {e}')
+    return list(chats.values())
 
 def send(config,title,content):
     results=[]

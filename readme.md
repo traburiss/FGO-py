@@ -186,7 +186,7 @@ FGO-py现已加入[Alas](https://github.com/LmeSzinc/AzurLaneAutoScript/)豪华�
 ```
 `proxy` 也可以写在单个 `notifyParam` 里覆盖全局代理,支持 `http://`、`https://` 和 `socks5://`(SOCKS 需要安装 `PySocks`);`api_domain` 可改为自建/反代地址;`silent` 为 true 时静音通知  
 获取 `token` 请找 @BotFather 创建机器人,`chat_id` 可以先给机器人发一条消息后访问 `https://api.telegram.org/bot<token>/getUpdates` 查看  
-在 CLI 中输入 `notify` 或点击 GUI「控制-测试推送」可以立即发送一条测试消息  
+在 CLI 中输入 `notify` 或点击 GUI「控制-测试推送」可以立即发送一条测试消息;若提示 `chat not found`,先给机器人发送 `/start`,再在 CLI 中输入 `notify -l` 查看 `getUpdates` 里的 chat id  
 
 ## 计划作战/每周任务 Operation/Weekly Mission
 

@@ -135,7 +135,12 @@ Some commands support <command> [<subcommand> ...] {{-h, --help}} for further in
             case{'type':'SummonHistory'}:logger.warning(f'Got {color(0xFFD966)}{result["value"]}{color()} record(s), image save to {color(0x69BCEA)}{result["file"]}{color()}')
         if self.config.notifyEnable:fgoNotify.notify(self.config,msg,result,fgoDevice.device.name)
     def do_notify(self,line):
-        'Send a test notification'
+        'Send a test notification, or -l to list chats from getUpdates'
+        if line.strip()in('-l','--list'):
+            chats=fgoNotify.listChats(self.config)
+            for i in chats:logger.warning(f'Chat {i.get("id")} {i.get("type","")} {i.get("title")or i.get("username")or i.get("first_name")or""}')
+            if not chats:logger.warning('No chats found. Send /start to the bot first.')
+            return
         results=fgoNotify.notify(self.config,'Test',None,fgoDevice.device.name,force=True,title='FGO-py 测试通知')
         logger.warning(f'Notify sent: {results.count(True)}/{len(results)}'if results else'No notifyParam configured')
     def do_EOF(self,line):return self.do_exit(line)
