@@ -460,6 +460,7 @@
     <addaction name="MENU_CONTROL_MAPKEY"/>
     <addaction name="MENU_CONTROL_169"/>
     <addaction name="MENU_CONTROL_NOTIFY"/>
+    <addaction name="MENU_CONTROL_NOTIFYTEST"/>
     <addaction name="separator"/>
     <addaction name="MENU_CONTROL_BENCH"/>
     <addaction name="MENU_CONTROL_EXEC"/>
@@ -615,6 +616,11 @@
    </property>
    <property name="text">
     <string>消息推送</string>
+   </property>
+  </action>
+  <action name="MENU_CONTROL_NOTIFYTEST">
+   <property name="text">
+    <string>测试推送</string>
    </property>
   </action>
  </widget>

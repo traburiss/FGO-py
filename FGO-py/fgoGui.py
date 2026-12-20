@@ -265,6 +265,10 @@ class MainWindow(QMainWindow,Ui_fgoMainWindow):
         self.LST_QUEST.setCurrentRow(cur+1)
         self.flush()
     def questLoad(self):self.runFunc(lambda:self.operation.extend(fgoKernel.weeklyMission()))
+    def notifyTest(self):
+        results=fgoNotify.notify(self.config,'Test',None,fgoDevice.device.name,force=True,title='FGO-py 测试通知')
+        if results:QMessageBox.information(self,'FGO-py',self.tr('测试推送已发送: {0}/{1} 成功').format(results.count(True),len(results)))
+        else:QMessageBox.warning(self,'FGO-py',self.tr('没有配置 notifyParam'))
     def about(self):QMessageBox.about(self,'FGO-py - About',f'''
 <h2>FGO-py</h2>
 {self.tr('全自动免配置跨平台开箱即用的FGO助手')}
