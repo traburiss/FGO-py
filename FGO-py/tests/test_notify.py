@@ -82,4 +82,14 @@ class NotifyTest(unittest.TestCase):
         self.assertEqual(chats[0]['id'],123)
         self.assertEqual(fake.get.call_args[0][0],'https://api.telegram.org/botTOKEN/getUpdates')
 
+    def testNewMaterialNames(self):
+        self.assertEqual(fgoNotify.materialName('GemSaber'),'剑之辉石')
+        self.assertEqual(fgoNotify.materialName('MagicGemArcher'),'弓之魔石')
+        self.assertEqual(fgoNotify.materialName('SecretGemAssassin'),'杀之秘石')
+        self.assertEqual(fgoNotify.materialName('PieceBerserker'),'狂阶银棋')
+        self.assertEqual(fgoNotify.materialName('MonumentLancer'),'枪阶金像')
+        self.assertEqual(fgoNotify.materialName('ExpSaber1'),'睿智的种火(剑)')
+        self.assertEqual(fgoNotify.materialName('Exp5'),'睿智的猛火')
+        self.assertEqual(fgoNotify.materialName('UnknownMaterial'),'UnknownMaterial')
+
 if __name__=='__main__':unittest.main()

@@ -19,6 +19,21 @@ MATERIAL_NAMES={
     'LampOfEvilSealing':'封魔之灯','ScarabOfWisdom':'智慧之圣甲虫像','PrimordialLanugo':'起源的胎毛','CursedBeastGallstone':'咒兽胆石','MysteriousDivineWine':'奇奇神酒',
     'ReactorCoreOfDawn':'晓光炉心','TsukumoMirror':'九十九镜','EggOfTruth':'真理之卵','FragmentOfATwinklingStar':'煌星碎片','FruitOfEternity':'悠久果实',
     'FlamingOniLanternPlant':'鬼炎鬼灯','GoldenCauldron':'黄金釜',
+    'GemSaber':'剑之辉石','MagicGemSaber':'剑之魔石','SecretGemSaber':'剑之秘石','PieceSaber':'剑阶银棋','MonumentSaber':'剑阶金像',
+    'ExpSaber1':'睿智的种火(剑)','ExpSaber2':'睿智的灯火(剑)','ExpSaber3':'睿智的大火(剑)','ExpSaber4':'睿智的业火(剑)','ExpSaber5':'睿智的猛火(剑)',
+    'GemArcher':'弓之辉石','MagicGemArcher':'弓之魔石','SecretGemArcher':'弓之秘石','PieceArcher':'弓阶银棋','MonumentArcher':'弓阶金像',
+    'ExpArcher1':'睿智的种火(弓)','ExpArcher2':'睿智的灯火(弓)','ExpArcher3':'睿智的大火(弓)','ExpArcher4':'睿智的业火(弓)','ExpArcher5':'睿智的猛火(弓)',
+    'GemLancer':'枪之辉石','MagicGemLancer':'枪之魔石','SecretGemLancer':'枪之秘石','PieceLancer':'枪阶银棋','MonumentLancer':'枪阶金像',
+    'ExpLancer1':'睿智的种火(枪)','ExpLancer2':'睿智的灯火(枪)','ExpLancer3':'睿智的大火(枪)','ExpLancer4':'睿智的业火(枪)','ExpLancer5':'睿智的猛火(枪)',
+    'GemRider':'骑之辉石','MagicGemRider':'骑之魔石','SecretGemRider':'骑之秘石','PieceRider':'骑阶银棋','MonumentRider':'骑阶金像',
+    'ExpRider1':'睿智的种火(骑)','ExpRider2':'睿智的灯火(骑)','ExpRider3':'睿智的大火(骑)','ExpRider4':'睿智的业火(骑)','ExpRider5':'睿智的猛火(骑)',
+    'GemCaster':'术之辉石','MagicGemCaster':'术之魔石','SecretGemCaster':'术之秘石','PieceCaster':'术阶银棋','MonumentCaster':'术阶金像',
+    'ExpCaster1':'睿智的种火(术)','ExpCaster2':'睿智的灯火(术)','ExpCaster3':'睿智的大火(术)','ExpCaster4':'睿智的业火(术)','ExpCaster5':'睿智的猛火(术)',
+    'GemAssassin':'杀之辉石','MagicGemAssassin':'杀之魔石','SecretGemAssassin':'杀之秘石','PieceAssassin':'杀阶银棋','MonumentAssassin':'杀阶金像',
+    'ExpAssassin1':'睿智的种火(杀)','ExpAssassin2':'睿智的灯火(杀)','ExpAssassin3':'睿智的大火(杀)','ExpAssassin4':'睿智的业火(杀)','ExpAssassin5':'睿智的猛火(杀)',
+    'GemBerserker':'狂之辉石','MagicGemBerserker':'狂之魔石','SecretGemBerserker':'狂之秘石','PieceBerserker':'狂阶银棋','MonumentBerserker':'狂阶金像',
+    'ExpBerserker1':'睿智的种火(狂)','ExpBerserker2':'睿智的灯火(狂)','ExpBerserker3':'睿智的大火(狂)','ExpBerserker4':'睿智的业火(狂)','ExpBerserker5':'睿智的猛火(狂)',
+    'Exp1':'睿智的种火','Exp2':'睿智的灯火','Exp3':'睿智的大火','Exp4':'睿智的业火','Exp5':'睿智的猛火',
 }
 def materialName(key):return MATERIAL_NAMES.get(key,key)
 

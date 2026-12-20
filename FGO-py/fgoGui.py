@@ -7,6 +7,7 @@ from matplotlib import pyplot
 import fgoDevice
 import fgoKernel
 import fgoNotify
+from fgoNotify import materialName
 import fgoStatus
 import fgoTelegramBot
 from fgoMainWindow import Ui_fgoMainWindow
@@ -151,14 +152,14 @@ class MainWindow(QMainWindow,Ui_fgoMainWindow):
 <h2>{msg[0].split(':',1)[0]}</h2>
 {self.color(0x006400)}{self.result['turn']}</font>{self.tr('回合完成战斗')},{self.tr('用时')}{self.color(0x006400)}{self.result['time']//3600:.0f}:{self.result['time']//60%60:02.0f}:{self.result['time']%60:02.0f}</font><br/>
 {self.tr('获得了以下素材')}:<br/>
-{'<br/>'.join(f'<img src="fgoImage/material/{i}.png" height="18" width="18">{QApplication.translate("material",i)}{self.color(0x7030A0)}x{j}</font>'for i,j in self.result['material'].items())if self.result['material']else self.tr('无')}
+{'<br/>'.join(f'<img src="fgoImage/material/{i}.png" height="18" width="18">{self.materialText(i)}{self.color(0x7030A0)}x{j}</font>'for i,j in self.result['material'].items())if self.result['material']else self.tr('无')}
 ''')
             case{'type':'Main'}:QMessageBox.information(self,'FGO-py',f'''
 <h2>{msg[0].split(':',1)[0]}</h2>
 {self.tr('在过去的')}{self.color(0x006400)}{self.result['time']//3600:.0f}:{self.result['time']//60%60:02.0f}:{self.result['time']%60:02.0f}</font>{self.tr('中完成了')}{self.color(0x006400)}{self.result['battle']}</font>{self.tr('场战斗')}<br/>
 {self.tr('平均每场战斗')}{self.color(0x006400)}{self.result['turnPerBattle']:.1f}</font>{self.tr('回合')},{self.tr('用时')}{self.color(0x006400)}{self.result['timePerBattle']//60:.0f}:{self.result['timePerBattle']%60:04.1f}</font><br/>
 {self.tr('获得了以下素材')}:<br/>
-{'<br/>'.join(f'<img src="fgoImage/material/{i}.png" height="18" width="18">{QApplication.translate("material",i)}{self.color(0x7030A0)}x{j}</font>'for i,j in self.result['material'].items())if self.result['material']else self.tr('无')}
+{'<br/>'.join(f'<img src="fgoImage/material/{i}.png" height="18" width="18">{self.materialText(i)}{self.color(0x7030A0)}x{j}</font>'for i,j in self.result['material'].items())if self.result['material']else self.tr('无')}
 ''')
             case{'type':'SummonHistory'}:QMessageBox.information(self,'FGO-py',f'''
 <h2>{msg[0].split(':',1)[0]}</h2>
@@ -270,6 +271,9 @@ class MainWindow(QMainWindow,Ui_fgoMainWindow):
         self.LST_QUEST.setCurrentRow(cur+1)
         self.flush()
     def questLoad(self):self.runFunc(lambda:self.operation.extend(fgoKernel.weeklyMission()))
+    def materialText(self,i):
+        text=QApplication.translate('material',i)
+        return text if text!=i else materialName(i)
     def notifyTest(self):
         results=fgoNotify.notify(self.config,'Test',None,fgoDevice.device.name,force=True,title='FGO-py 测试通知')
         if results:QMessageBox.information(self,'FGO-py',self.tr('测试推送已发送: {0}/{1} 成功').format(results.count(True),len(results)))
