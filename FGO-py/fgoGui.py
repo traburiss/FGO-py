@@ -8,7 +8,7 @@ import fgoDevice
 import fgoKernel
 from fgoMainWindow import Ui_fgoMainWindow
 from fgoGuiTeamup import Teamup
-from fgoMetadata import quest
+from fgoMetadata import quest,questLabel
 logger=fgoKernel.getLogger('Gui')
 pyplot.ion()
 
@@ -114,7 +114,7 @@ class MainWindow(QMainWindow,Ui_fgoMainWindow):
         self.TXT_APPLE.setValue(self.operation.appleTotal)
         cur=self.LST_QUEST.currentRow()
         self.LST_QUEST.clear()
-        self.LST_QUEST.addItems(f'{i:2}.{k:5}× {QApplication.translate("quest","-".join(str(m)for m in j[:2]))}=={QApplication.translate("quest","-".join(str(m)for m in j))}'for i,(j,k)in enumerate(self.operation))
+        self.LST_QUEST.addItems(f'{i:2}.{k:5}× {QApplication.translate("quest","-".join(str(m)for m in j[:2]))}=={self.questName(j)}'for i,(j,k)in enumerate(self.operation))
         self.LST_QUEST.setCurrentRow(cur)
     def funcBegin(self):
         self.BTN_MAIN.setEnabled(False)
@@ -241,7 +241,8 @@ class MainWindow(QMainWindow,Ui_fgoMainWindow):
     def questQuery(self,index):
         self.quest=[i for i in quest if i[:2]==self.chapter[index]]
         self.CBB_QUEST.clear()
-        self.CBB_QUEST.addItems(QApplication.translate('quest','-'.join(str(j)for j in i))for i in self.quest)
+        self.CBB_QUEST.addItems(self.questName(i)for i in self.quest)
+    def questName(self,quest):return questLabel(quest)or QApplication.translate('quest','-'.join(str(m)for m in quest))
     def questAdd(self):
         self.operation.append((self.quest[self.CBB_QUEST.currentIndex()],self.TXT_TIMES.value()))
         self.flush()

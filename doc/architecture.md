@@ -79,6 +79,7 @@ fgo.py（启动器：解析参数、切工作目录、加载配置、入口分�
 - `Turn`（默认，现代模式）：每回合靠 `getStage/getStageTotal` 判断第几面/第几回合，按职阶+头像识别场上从者，查 `servantData` 里每个技能的语义（充能/无敌/回血等触发条件）决定是否施放；`selectCard()` 用 NP、指令卡颜色、克制、暴击率、封印等计算最优出牌顺序与目标。
 - `ClassicTurn`（`classic` 命令 / GUI「Classic」）：技能/宝具/御主技能完全由用户配置（`fgoTeamup.ini` 或 GUI 编队对话框），默认全 0 就是「什么技能都不放」。配置格式见 CLI `teamup` 帮助和 README「陈年老肝」一节。
 - 施放技能时通过 `KEYMAP` 按 `ASD/FGH/JKL` 对应三名从者的三个技能，然后根据画面判断：技能不可用（`isSkillNone`）、施放失败（`isSkillCastFailed`）、需要选目标（`getSkillTargetCount`+方向键/数字键），最后按 `\x08` 关闭面板或加速动画，等待回到指令卡阶段（`isTurnBegin`）。
+- 迦勒底之门每日任务：`fgoMetadata.quest` 里除 `(0,0,0)`（打开宝物库之门 初级）外，还有 `(0,0,g,d)`（g=0..6 为种火 7 组、7..13 为修炼场 7 职阶、14 为宝物库；d=0..4 为初/中/上/超/极）。`DAILY_AVAILABILITY` 按 JST 星期（0=周一…6=周日）记录开放日；`locateDailyQuest()` 在每日任务页面用 OCR（`getQuestTitles()`，区域 600,90-1240,720）匹配标题，并把目标卡片所在行（0..2）返回给 `Main` 当作 `questIndex` 按下。当前列表顺序为种火→修炼场→宝物库，组内初级→极级（每屏 3 张卡，标题 y≈150/337/525，步长约 188px）。
 - 运行控制集中在 `fgoSchedule.schedule`：暂停、停止、定时停止、战斗失败/羁绊礼装/特殊掉落停止、变速；`fuse` 防止识别连续失败死循环。
 
 ## 4. 前端对应关系

@@ -28,7 +28,7 @@ from fgoDetect import Detect,XDetect
 from fgoFuse import fuse
 from fgoImageListener import ImageListener
 from fgoLogging import getLogger,logit
-from fgoMetadata import servantData,missionMat,missionTag,missionQuest
+from fgoMetadata import servantData,missionMat,missionTag,missionQuest,dailyQuestTarget,dailyQuestAvailable,dailyQuestMatches,questLabel,DAILY_AP
 from fgoReishift import reishift
 from fgoSchedule import ScriptStop,schedule
 logger=getLogger('Kernel')
@@ -195,6 +195,24 @@ def bench(times=20,touch=True,screenshot=True):
         'touch':(sum(touchBench)-max(touchBench)-min(touchBench))*1000/(times-2)if touch else None,
         'screenshot':(sum(screenshotBench)-max(screenshotBench)-min(screenshotBench))*1000/(times-2)if screenshot else None,
     }
+def locateDailyQuest(quest):
+    if not dailyQuestAvailable(quest):raise ScriptStop(f'Daily quest not available today: {questLabel(quest)}')
+    for _ in range(10):
+        if Detect(.2).isQuestListTop():break
+        fgoDevice.device.swipe((1000,250),(1000,600))
+    last=None
+    for _ in range(40):
+        d=Detect(.3)
+        titles=d.getQuestTitles()
+        for text,(x,y)in titles:
+            if y<660 and dailyQuestMatches(quest,text):
+                logger.info(f'Daily quest matched: {text}')
+                return 0 if y<280 else 1 if y<470 else 2
+        texts=tuple(sorted(text for text,_ in titles))
+        if texts==last:break
+        last=texts
+        fgoDevice.device.swipe((1000,600),(1000,200))
+    raise ScriptStop(f'Daily quest not found: {questLabel(quest)}')
 @serialize(mutex)
 def goto(quest):
     while not Detect(0,1).isMainInterface():pass
@@ -202,6 +220,7 @@ def goto(quest):
     fgoDevice.device.perform(*((' ',(600,))if Detect(.6).isTerminal()else('S',(1500,))))
     reishift(quest)
     schedule.sleep(.5)
+    if dailyQuestTarget(quest):return locateDailyQuest(quest)
     for _ in range(4):
         if Detect(.4).isQuestListBegin():break
         fgoDevice.device.swipe((1000,200),(1000,600))
@@ -619,7 +638,7 @@ class Main:
                     schedule.sleep(10)
                     fgoDevice.device.perform('\xBAK',(500,1000))
 class Operation(list,Main):
-    apLookup={i:j for i,j in zip(missionQuest,missionMat[0])}
+    apLookup={i:j for i,j in zip(missionQuest,missionMat[0])}|{(0,0,g,d):DAILY_AP[d]for g in range(15)for d in range(5)}
     def __init__(self,data=(),*args,wait=True,**kwargs):
         list.__init__(self,data)
         Main.__init__(self,*args,**kwargs)
@@ -630,7 +649,7 @@ class Operation(list,Main):
         while self:
             quest,times=self[0]
             del self[0]
-            goto(quest)
+            row=goto(quest)
             if self.wait:
                 need=self.apLookup.get(quest,23)*times
                 ap=Detect.cache.getAp()
@@ -640,6 +659,6 @@ class Operation(list,Main):
                     else:
                         logger.warning(f'AP not enough for {quest}: need {need}, have {ap}, sleep {seconds:.0f}s')
                         schedule.sleep(seconds)
-            super().__call__(quest[-1],self.battleCount+times if times else None)
+            super().__call__(quest[-1]if row is None else row,self.battleCount+times if times else None)
     def prepare(self):pass
     def getAp(self):return sum(self.apLookup.get(i,23)*j for i,j in self)

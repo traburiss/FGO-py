@@ -116,6 +116,11 @@ class XDetectBase(metaclass=logMeta(logger)):
     def isQuestFreeContains(self,chapter):return self._compare((questImg[chapter],None),(1075,115,1111,575))
     def isQuestFreeFirst(self,chapter):return self._compare((questImg[chapter],None),(1075,115,1111,270))
     def isQuestListBegin(self):return self._isListBegin((1258,95))
+    def isQuestListTop(self):
+        s=self._loc(self.tmpl.LISTBAR,(1239,0,1277,720))
+        return s[0]<.05 and s[2][1]<200
+    def getQuestTitles(self):
+        return[(''.join(r.text.split()),(sum(p[0]for p in r.box)/4+600,sum(p[1]for p in r.box)/4+90))for r in self.ocr.detect_and_ocr(self._crop((600,90,1240,720)))]
     def isServantDead(self,pos,friend=None):return any((self._watchServantPortrait[pos].send(self),self._watchServantFriend[pos].send(self.isServantFriend(pos)if friend is None else friend)))
     def isServantFriend(self,pos):return self._compare(self.tmpl.SUPPORT,(187+318*pos,394,225+318*pos,412))
     def isSkillCastFailed(self):return self._compare(self.tmpl.SKILLERROR,(504,528,776,597))
