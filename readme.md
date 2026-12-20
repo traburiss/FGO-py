@@ -171,6 +171,23 @@ FGO-py现已加入[Alas](https://github.com/LmeSzinc/AzurLaneAutoScript/)豪华�
 你可以自己编写你需要的功能,如果你认为你的场景别人也会遇到,请发个issue或pr让我加进这个项目里  
 此外,你可以使用`|`连接两个设备名以分别指定点击拖拽等输入操作和截图等输出操作使用的接口,中间不得有空格  
 
+## 执行通知 Telegram Notification
+
+支持在脚本执行完毕(成功或中止)时通过 Telegram 机器人发送通知,只在本机 `fgoConfig.json` 中配置即可  
+`notifyEnable` 为总开关(GUI 的「控制-通知」菜单或 CLI 的 `config notifyEnable True`),`notifyProxy` 为全局代理(可留空),`notifyParam` 为通知目标列表  
+```json
+{
+    "notifyEnable": true,
+    "notifyProxy": "http://127.0.0.1:7890",
+    "notifyParam": [
+        {"provider": "telegram", "token": "123456:ABC...", "chat_id": "123456789"}
+    ]
+}
+```
+`proxy` 也可以写在单个 `notifyParam` 里覆盖全局代理,支持 `http://`、`https://` 和 `socks5://`(SOCKS 需要安装 `PySocks`);`api_domain` 可改为自建/反代地址;`silent` 为 true 时静音通知  
+获取 `token` 请找 @BotFather 创建机器人,`chat_id` 可以先给机器人发一条消息后访问 `https://api.telegram.org/bot<token>/getUpdates` 查看  
+在 CLI 中输入 `notify` 可以立即发送一条测试消息  
+
 ## 计划作战/每周任务 Operation/Weekly Mission
 
 计划作战能依次前往关卡队列中不同关卡进行不同数量的战斗,关卡队列为空则对当前游戏中关卡列表的第一个清空体力  

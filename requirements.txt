@@ -6,3 +6,5 @@ pponnxcr
 pulp
 matplotlib
 netifaces
+requests
+PySocks

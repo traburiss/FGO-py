@@ -1,6 +1,7 @@
 import argparse,cmd,os,platform,re,signal,time
 import fgoDevice
 import fgoKernel
+import fgoNotify
 from functools import reduce,wraps
 from fgoLogging import getLogger,color
 from fgoTeamupParser import IniParser
@@ -132,10 +133,11 @@ Some commands support <command> [<subcommand> ...] {{-h, --help}} for further in
                 logger.warning(f'{color(0xC5E0B4)}{result["turnPerBattle"]:.1f}{color()} turns, {color(0xC5E0B4)}{result["timePerBattle"]//60:.0f}:{result["timePerBattle"]%60:02.1f}{color()} per battle in average')
                 if result["material"]:logger.warning(f'{", ".join(f"{color(0x69BCEA)}{i}{color(0xFFD966)}x{j}{color()}"for i,j in result["material"].items())} earned')
             case{'type':'SummonHistory'}:logger.warning(f'Got {color(0xFFD966)}{result["value"]}{color()} record(s), image save to {color(0x69BCEA)}{result["file"]}{color()}')
-        # todo: notify
-        # if self.config.notifyEnable:
-        #     for i in self.config.notifyParam:
-        #         if not notify(**i,title='FGO-py',content=msg):logger.warning(f'Notify {i} failed')
+        if self.config.notifyEnable:fgoNotify.notify(self.config,msg,result,fgoDevice.device.name)
+    def do_notify(self,line):
+        'Send a test notification'
+        results=fgoNotify.notify(self.config,'Test',None,fgoDevice.device.name,force=True,title='FGO-py 测试通知')
+        logger.warning(f'Notify sent: {results.count(True)}/{len(results)}'if results else'No notifyParam configured')
     def do_EOF(self,line):return self.do_exit(line)
     def do_exec(self,line):exec(line)
     def do_exit(self,line):

@@ -25,6 +25,7 @@ fgo.py（启动器：解析参数、切工作目录、加载配置、入口分�
         ├─ fgoConfig.py + fgoConst.py（CONFIG 默认值、JSON 持久化）
         ├─ fgoLogging.py（控制台彩色日志 + fgoLog/Log_*.txt 全量 DEBUG 日志）
         ├─ fgoImageListener.py（助战/邮箱模板热加载，Windows 下用目录监控）
+        ├─ fgoNotify.py（执行完成通知：Telegram Bot API + HTTP/SOCKS 代理，GUI/CLI 结束时调用）
         ├─ fgoTeamupParser.py/IniParser、fgoGuiTeamup.py（Classic 战斗配置）
         └─ fgoFarming.py、fgoRunOnce.py（后台挂机入口、版本迁移）
 ```

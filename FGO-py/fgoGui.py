@@ -6,6 +6,7 @@ from PySide6.QtWidgets import QApplication,QInputDialog,QMainWindow,QMenu,QMessa
 from matplotlib import pyplot
 import fgoDevice
 import fgoKernel
+import fgoNotify
 from fgoMainWindow import Ui_fgoMainWindow
 from fgoGuiTeamup import Teamup
 from fgoMetadata import quest,questLabel
@@ -107,7 +108,7 @@ class MainWindow(QMainWindow,Ui_fgoMainWindow):
                 self.signalFuncEnd.emit(msg)
                 fgoKernel.fuse.reset()
                 fgoKernel.schedule.reset()
-                if self.config.notifyEnable and not all(success:=[i(msg[0])for i in self.notifier]):logger.critical(f'Notify post failed {success.count(False)} of {len(success)}')
+                if self.config.notifyEnable:fgoNotify.notify(self.config,msg[0],self.result,fgoDevice.device.name)
         self.worker=Thread(target=f,name=f'{getattr(func,"__qualname__",repr(func).replace(" ",""))}')
         self.worker.start()
     def flush(self):
