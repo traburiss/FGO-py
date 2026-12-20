@@ -22,21 +22,26 @@ def _formatResult(result):
             lines.append(f'抽卡记录: {result.get("value",0)} 条, 文件: {result.get("file")}')
     return lines
 
-def _telegram(param,title,content,proxy=None):
+def telegramCall(config,param,method,post=False,timeout=10,**kwargs):
     if requests is None:raise RuntimeError('requests is not installed')
     token=param.get('token')or''
-    chat_id=param.get('chat_id')or param.get('chatId')or param.get('user_id')or''
-    if not token or not chat_id:raise ValueError('telegram notify needs token and chat_id')
+    if not token:raise ValueError('telegram token missing')
     api=(param.get('api_domain')or'https://api.telegram.org').rstrip('/')
+    proxy=param.get('proxy')or config.get('notifyProxy')or None
     proxies={'http':proxy,'https':proxy}if proxy else None
-    data={'chat_id':chat_id,'text':f'{title}\n{content}','disable_web_page_preview':True}
-    if param.get('silent'):data['disable_notification']=True
     try:
-        resp=requests.post(f'{api}/bot{token}/sendMessage',data=data,proxies=proxies,timeout=param.get('timeout',10))
+        return(requests.post if post else requests.get)(f'{api}/bot{token}/{method}',proxies=proxies,timeout=timeout,**kwargs)
     except Exception as e:
         if proxy and str(proxy).startswith('socks')and'Missing dependencies for SOCKS support'in str(e):
             raise RuntimeError('SOCKS proxy needs PySocks, run: pip install PySocks')from e
         raise
+
+def _telegram(config,param,title,content):
+    chat_id=param.get('chat_id')or param.get('chatId')or param.get('user_id')or''
+    if not chat_id:raise ValueError('telegram notify needs chat_id')
+    data={'chat_id':chat_id,'text':f'{title}\n{content}'if title else content,'disable_web_page_preview':True}
+    if param.get('silent'):data['disable_notification']=True
+    resp=telegramCall(config,param,'sendMessage',post=True,timeout=param.get('timeout',10),data=data)
     if not resp.ok:
         message=f'HTTP {resp.status_code}: {resp.text[:200]}'
         if 'chat not found'in resp.text.lower():message+=' (请先给机器人发一条 /start 消息,再用 notify -l 查看 getUpdates 返回的 message.chat.id)'
@@ -51,10 +56,7 @@ def listChats(config):
             if (param.get('provider')or'telegram').lower()!='telegram':continue
             token=param.get('token')or''
             if not token:continue
-            api=(param.get('api_domain')or'https://api.telegram.org').rstrip('/')
-            proxy=param.get('proxy')or config.get('notifyProxy')or None
-            proxies={'http':proxy,'https':proxy}if proxy else None
-            resp=requests.get(f'{api}/bot{token}/getUpdates',proxies=proxies,timeout=param.get('timeout',10))
+            resp=telegramCall(config,param,'getUpdates',timeout=param.get('timeout',10))
             if not resp.ok:raise RuntimeError(f'HTTP {resp.status_code}: {resp.text[:200]}')
             for update in resp.json().get('result',[]):
                 for key in('message','edited_message','channel_post','edited_channel_post','my_chat_member'):
@@ -70,8 +72,7 @@ def send(config,title,content):
         try:
             if not isinstance(param,dict):raise TypeError('notifyParam entries must be objects')
             provider=(param.get('provider')or'telegram').lower()
-            proxy=param.get('proxy')or config.get('notifyProxy')or None
-            if provider=='telegram':_telegram(param,title,content,proxy)
+            if provider=='telegram':_telegram(config,param,title,content)
             else:raise ValueError(f'unsupported notify provider: {provider}')
             logger.info(f'Notify sent via {provider}')
             results.append(True)

@@ -40,4 +40,5 @@ class Schedule:
     def checkSpecialDrop(self):
         self.__stopOnSpecialDropCount-=1
         if not self.__stopOnSpecialDropCount:raise ScriptStop('Special Drop')
+    def status(self):return{'paused':self.__pauseFlag,'stop':self.__stopMsg,'stopLater':self.__stopLaterCount}
 schedule=Schedule()

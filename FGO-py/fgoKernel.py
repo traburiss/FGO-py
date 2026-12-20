@@ -536,6 +536,7 @@ class Main:
     @serialize(mutex)
     def __call__(self,questIndex=0,battleTotal=None):
         self.prepare()
+        self.battleTotal=battleTotal
         while True:
             self.battleProc=self.battleClass()
             while True:
@@ -645,10 +646,14 @@ class Operation(list,Main):
         self.wait=wait
     def __call__(self):
         super().prepare()
+        self.currentQuest=None
+        self.currentTimes=0
         if not self:super().__call__()
         while self:
             quest,times=self[0]
             del self[0]
+            self.currentQuest=quest
+            self.currentTimes=times
             row=goto(quest)
             if self.wait:
                 need=self.apLookup.get(quest,23)*times

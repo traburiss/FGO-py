@@ -2,6 +2,8 @@ import argparse,cmd,os,platform,re,signal,time
 import fgoDevice
 import fgoKernel
 import fgoNotify
+import fgoStatus
+import fgoTelegramBot
 from functools import reduce,wraps
 from fgoLogging import getLogger,color
 from fgoTeamupParser import IniParser
@@ -43,6 +45,7 @@ Some commands support <command> [<subcommand> ...] {{-h, --help}} for further in
         fgoKernel.schedule.stopOnDefeated(self.config.stopOnDefeated)
         fgoKernel.schedule.stopOnKizunaReisou(self.config.stopOnKizunaReisou)
         fgoKernel.Main.teamIndex=self.config.teamIndex
+        fgoTelegramBot.start(self.config)
     def emptyline(self):return
     def precmd(self,line):
         if line:logger.info(line)
@@ -110,7 +113,9 @@ Some commands support <command> [<subcommand> ...] {{-h, --help}} for further in
         result=None
         signal.signal(signal.SIGINT,lambda*_:fgoKernel.schedule.stop())
         if platform.system()=='Windows':signal.signal(signal.SIGBREAK,lambda*_:fgoKernel.schedule.pause())
-        try:result=self.work()
+        try:
+            fgoStatus.begin(self.work)
+            result=self.work()
         except fgoKernel.ScriptStop as e:
             logger.critical(e)
             msg=str(e)
@@ -133,6 +138,7 @@ Some commands support <command> [<subcommand> ...] {{-h, --help}} for further in
                 logger.warning(f'{color(0xC5E0B4)}{result["turnPerBattle"]:.1f}{color()} turns, {color(0xC5E0B4)}{result["timePerBattle"]//60:.0f}:{result["timePerBattle"]%60:02.1f}{color()} per battle in average')
                 if result["material"]:logger.warning(f'{", ".join(f"{color(0x69BCEA)}{i}{color(0xFFD966)}x{j}{color()}"for i,j in result["material"].items())} earned')
             case{'type':'SummonHistory'}:logger.warning(f'Got {color(0xFFD966)}{result["value"]}{color()} record(s), image save to {color(0x69BCEA)}{result["file"]}{color()}')
+        fgoStatus.end(msg,result)
         if self.config.notifyEnable:fgoNotify.notify(self.config,msg,result,fgoDevice.device.name)
     def do_notify(self,line):
         'Send a test notification, or -l to list chats from getUpdates'
