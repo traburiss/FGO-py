@@ -462,6 +462,7 @@
     <addaction name="MENU_CONTROL_NOTIFY"/>
     <addaction name="MENU_CONTROL_NOTIFYTEST"/>
     <addaction name="MENU_CONTROL_SCANBOX"/>
+    <addaction name="MENU_CONTROL_OLGA"/>
     <addaction name="separator"/>
     <addaction name="MENU_CONTROL_BENCH"/>
     <addaction name="MENU_CONTROL_EXEC"/>
@@ -627,6 +628,11 @@
   <action name="MENU_CONTROL_SCANBOX">
    <property name="text">
     <string>扫描编成数据</string>
+   </property>
+  </action>
+  <action name="MENU_CONTROL_OLGA">
+   <property name="text">
+    <string>所长战编队</string>
    </property>
   </action>
  </widget>

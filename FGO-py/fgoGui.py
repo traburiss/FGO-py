@@ -278,6 +278,10 @@ class MainWindow(QMainWindow,Ui_fgoMainWindow):
         if self.worker.is_alive():return QMessageBox.warning(self,'FGO-py',self.tr('当前有任务正在执行'))
         from fgoBoxDialog import BoxScanDialog
         BoxScanDialog(self,self.config).exec()
+    def olgaDialog(self):
+        if self.worker.is_alive():return QMessageBox.warning(self,'FGO-py',self.tr('当前有任务正在执行'))
+        from fgoOlgaDialog import OlgaDialog
+        OlgaDialog(self,self.config).exec()
     def notifyTest(self):
         results=fgoNotify.notify(self.config,'Test',None,fgoDevice.device.name,force=True,title='FGO-py 测试通知')
         if results:QMessageBox.information(self,'FGO-py',self.tr('测试推送已发送: {0}/{1} 成功').format(results.count(True),len(results)))
