@@ -45,6 +45,8 @@ class Device:
             self.name=self.I.name
         self.press=self.I.press
         self.swipe=self.I.swipe
+        self.longTouch=self.I.longTouch
+        self.drag=self.I.drag
         setup(self.O)
     @staticmethod
     def createDevice(name,*args,**kwargs):

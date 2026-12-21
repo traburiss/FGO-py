@@ -122,6 +122,22 @@ class Android(Airtest):
         self.key={c:[round(p[i]/self.scale+self.border[i]+self.render[i])for i in range(2)]for c,p in KEYMAP.items()}
     def touch(self,pos):
         with self.mutex:super().touch([round(pos[i]/self.scale+self.border[i]+self.render[i])for i in range(2)])
+    def longTouch(self,pos,duration=.7):
+        with self.mutex:super().touch([round(pos[i]/self.scale+self.border[i]+self.render[i])for i in range(2)],duration=duration)
+    def drag(self,begin,end,duration=.8):
+        p1,p2=[numpy.array(self._touch_point_by_orientation([i[j]/self.scale+self.border[j]+self.render[j]for j in range(2)]))for i in(begin,end)]
+        delta=p2-p1
+        def send(method,pos):self.touch_proxy.handle(' '.join((method,'0',*map(str,self.touch_proxy.transform_xy(*pos)),'50\nc\n')))
+        with self.mutex:
+            send('d',p1)
+            time.sleep(.05)
+            steps=max(2,int(duration/.02))
+            for i in range(1,steps+1):
+                send('m',p1+delta*(i/steps))
+                time.sleep(duration/steps)
+            time.sleep(.15)
+            send('u 0\nc\n')
+            time.sleep(.05)
     def swipe(self,begin,end):
         p1,p2=[numpy.array(self._touch_point_by_orientation([i[j]/self.scale+self.border[j]+self.render[j]for j in range(2)]))for i in(begin,end)]
         vd=p2-p1

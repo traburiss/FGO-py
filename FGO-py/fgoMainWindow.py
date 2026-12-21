@@ -79,6 +79,8 @@ class Ui_fgoMainWindow(object):
         self.MENU_CONTROL_NOTIFY.setCheckable(True)
         self.MENU_CONTROL_NOTIFYTEST = QAction(fgoMainWindow)
         self.MENU_CONTROL_NOTIFYTEST.setObjectName(u"MENU_CONTROL_NOTIFYTEST")
+        self.MENU_CONTROL_SCANBOX = QAction(fgoMainWindow)
+        self.MENU_CONTROL_SCANBOX.setObjectName(u"MENU_CONTROL_SCANBOX")
         self.widget = QWidget(fgoMainWindow)
         self.widget.setObjectName(u"widget")
         self.verticalLayout = QVBoxLayout(self.widget)
@@ -398,6 +400,7 @@ class Ui_fgoMainWindow(object):
         self.MENU_CONTROL.addAction(self.MENU_CONTROL_169.menuAction())
         self.MENU_CONTROL.addAction(self.MENU_CONTROL_NOTIFY)
         self.MENU_CONTROL.addAction(self.MENU_CONTROL_NOTIFYTEST)
+        self.MENU_CONTROL.addAction(self.MENU_CONTROL_SCANBOX)
         self.MENU_CONTROL.addSeparator()
         self.MENU_CONTROL.addAction(self.MENU_CONTROL_BENCH)
         self.MENU_CONTROL.addAction(self.MENU_CONTROL_EXEC)
@@ -431,6 +434,7 @@ class Ui_fgoMainWindow(object):
         self.MENU_CONTROL_169_INVOKE.triggered.connect(fgoMainWindow.invoke169)
         self.MENU_CONTROL_169_REVOKE.triggered.connect(fgoMainWindow.revoke169)
         self.MENU_CONTROL_NOTIFYTEST.triggered.connect(fgoMainWindow.notifyTest)
+        self.MENU_CONTROL_SCANBOX.triggered.connect(fgoMainWindow.scanBoxData)
         self.BTN_BATTLE.clicked.connect(fgoMainWindow.runBattle)
         self.BTN_QUESTADD.clicked.connect(fgoMainWindow.questAdd)
         self.BTN_QUESTCLEAR.clicked.connect(fgoMainWindow.questClear)
@@ -480,6 +484,7 @@ class Ui_fgoMainWindow(object):
         self.MENU_CONTROL_169_REVOKE.setText(QCoreApplication.translate("fgoMainWindow", u"\u6062\u590d\u539f\u5206\u8fa8\u7387", None))
         self.MENU_CONTROL_NOTIFY.setText(QCoreApplication.translate("fgoMainWindow", u"\u6d88\u606f\u63a8\u9001", None))
         self.MENU_CONTROL_NOTIFYTEST.setText(QCoreApplication.translate("fgoMainWindow", u"\u6d4b\u8bd5\u63a8\u9001", None))
+        self.MENU_CONTROL_SCANBOX.setText(QCoreApplication.translate("fgoMainWindow", u"\u626b\u63cf\u7f16\u6210\u6570\u636e", None))
         self.LBL_CHAPTER.setText(QCoreApplication.translate("fgoMainWindow", u"\u7ae0\u8282", None))
         self.LBL_QUEST.setText(QCoreApplication.translate("fgoMainWindow", u"\u5173\u5361", None))
         self.LBL_TIMES.setText(QCoreApplication.translate("fgoMainWindow", u"\u6b21\u6570", None))
@@ -568,4 +573,3 @@ class Ui_fgoMainWindow(object):
         self.MENU_CONTROL_169.setTitle(QCoreApplication.translate("fgoMainWindow", u"\u5168\u9762\u5c4f\u9002\u914d", None))
         self.MENU_SETTINGS.setTitle(QCoreApplication.translate("fgoMainWindow", u"\u8bbe\u7f6e", None))
     # retranslateUi
-

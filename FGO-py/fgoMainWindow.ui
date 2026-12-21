@@ -461,6 +461,7 @@
     <addaction name="MENU_CONTROL_169"/>
     <addaction name="MENU_CONTROL_NOTIFY"/>
     <addaction name="MENU_CONTROL_NOTIFYTEST"/>
+    <addaction name="MENU_CONTROL_SCANBOX"/>
     <addaction name="separator"/>
     <addaction name="MENU_CONTROL_BENCH"/>
     <addaction name="MENU_CONTROL_EXEC"/>
@@ -621,6 +622,11 @@
   <action name="MENU_CONTROL_NOTIFYTEST">
    <property name="text">
     <string>测试推送</string>
+   </property>
+  </action>
+  <action name="MENU_CONTROL_SCANBOX">
+   <property name="text">
+    <string>扫描编成数据</string>
    </property>
   </action>
  </widget>

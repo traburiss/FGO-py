@@ -1,0 +1,245 @@
+import json,re,time
+import cv2,numpy as np
+import fgoDevice
+from fgoDetect import OCR
+from fgoBox import loadBox,saveBox,upsertServant,upsertCE
+from fgoLogging import getLogger
+logger=getLogger('BoxScan')
+
+COLS=((65,205),(200,340),(335,475),(470,610),(605,745),(740,880),(875,1020))
+ROWS=((185,220),(327,362),(469,504),(611,646))
+TAP_X=(135,270,405,540,675,810,945)
+TAP_Y=(258,400,542,684)
+SKILL_BAD_CHARS='[]（）()&'
+SKILL_BAD_WORDS=('自身','付与','己方','敌方','回合','状态','提升','增加','减少','威力','充能','宝具值','攻击','防御','暴击')
+
+def _clean(text):return''.join(text.split())
+
+class BoxScanner:
+    def __init__(self,box=None,path='fgoBox.json',progress=None,stop=None):
+        self.device=fgoDevice.device
+        self.box=box if box is not None else loadBox(path)
+        self.path=path
+        self.progress=progress or (lambda msg:None)
+        self.stop=stop
+    def screenshot(self):return self.device.screenshot()
+    def _ocr(self,img,rect=None,scale=1.0):
+        if rect is not None:img=img[rect[1]:rect[3],rect[0]:rect[2]]
+        if scale!=1.0:img=cv2.resize(img,None,fx=scale,fy=scale,interpolation=cv2.INTER_CUBIC)
+        result=[]
+        for r in OCR.ZHS.detect_and_ocr(img):
+            text=_clean(r.text)
+            if not text:continue
+            try:
+                boxes=np.asarray(r.box,dtype=float)/scale
+                x=float(boxes[:,0].min())+(rect[0]if rect else 0)
+                y=float(boxes[:,1].min())+(rect[1]if rect else 0)
+            except Exception:
+                x=y=0.0
+            result.append((text,x,y,r.score))
+        return result
+    def _text(self,img,rect=None,scale=1.0):return'|'.join(i[0]for i in self._ocr(img,rect,scale))
+    def _read_count(self,img,label):
+        for text,x,y,score in self._ocr(img,(0,80,650,150),2.0):
+            m=re.search(r'(\d+)\s*/\s*1000',text)
+            if m:return int(m.group(1))
+        return None
+    def is_servant_list(self,img):
+        text=self._text(img,(0,0,700,160))
+        return'从者强化'in text or'持有从者'in text
+    def is_ce_list(self,img):
+        text=self._text(img,(0,0,750,160))
+        return'概念礼装强化'in text or'持有概念礼装'in text
+    def is_servant_detail(self,img):
+        text=self._text(img,(500,80,1200,180))
+        return'能力'in text and('资料'in text or'战斗形象'in text)
+    def is_ce_detail(self,img):
+        text=self._text(img,(500,80,1200,180))
+        return'详细信息'in text or('能力'in text and'概念礼装'in text)
+    def _read_level(self,img,x1,x2,y1,y2):
+        for dy in(0,-6,6):
+            for scale in(4.0,3.0):
+                for text,x,y,score in self._ocr(img,(x1,max(0,y1+dy),x2,y2+dy),scale):
+                    m=re.search(r'(\d{1,3})\s*/\s*(\d{1,3})',text)
+                    if m:
+                        level,maxlevel=int(m.group(1)),int(m.group(2))
+                    else:
+                        # OCR sometimes drops the slash, e.g. 等级9040 -> 9/40
+                        digits=re.findall(r'\d+',text)
+                        if not digits:continue
+                        number=digits[-1]
+                        split=None
+                        for i in range(1,len(number)):
+                            a,b=int(number[:i]),int(number[i:])
+                            if b in(20,40,60,80,100,120)and a<=b:
+                                split=(a,b);break
+                        if split is None:continue
+                        level,maxlevel=split
+                    if level>maxlevel and maxlevel>0:
+                        digits=str(level)
+                        if len(digits)>len(str(maxlevel)):
+                            level=int(digits[-len(str(maxlevel)):])
+                    return level,maxlevel
+        return None,None
+    def _read_cards(self,img):
+        cards=[]
+        for row,(y1,y2)in enumerate(ROWS):
+            for col,(x1,x2)in enumerate(COLS):
+                level,maxlevel=self._read_level(img,x1,x2,y1,y2)
+                if level is not None:cards.append((row,col,level,maxlevel))
+        return cards
+    def _name_from_top(self,img):
+        best=None
+        for text,x,y,score in self._ocr(img,(600,0,1280,50),1.0):
+            if text in('关闭','越兽')or'关闭'in text:continue
+            if len(text)>=2 and(score>0.4):
+                if best is None or(len(text),score)>(len(best[0]),best[1]):best=(text,score)
+        return best[0]if best else None
+    def _wait_detail(self,img,kind):
+        for _ in range(8):
+            if(kind=='servant'and self.is_servant_detail(img))or(kind=='ce'and self.is_ce_detail(img)):return img
+            time.sleep(.2)
+            img=self.screenshot()
+        return None
+    def _open_detail(self,row,col,kind):
+        self.device.longTouch((TAP_X[col],TAP_Y[row]),duration=.8)
+        time.sleep(.35)
+        img=self._wait_detail(self.screenshot(),kind)
+        if img is None:
+            logger.warning(f'Detail not opened at row {row+1} col {col+1}')
+        return img
+    def _close_detail(self):
+        self.device.touch((40,40))
+        time.sleep(.45)
+    def _skill_title(self,text):
+        if len(text)<3 or'等级'not in text:return None
+        if any(ch in text for ch in SKILL_BAD_CHARS):return None
+        if any(word in text for word in SKILL_BAD_WORDS):return None
+        m=re.search(r'等级\s*(\d+)',text)
+        return int(m.group(1))if m else None
+    def _read_skills(self,img):
+        skills=[]
+        titles=[]
+        npLevel=None
+        for step in range(7):
+            entries=self._ocr(img,(500,130,1200,720),1.0)
+            for text,x,y,score in entries:
+                if'宝具等级'in text:
+                    for t2,x2,y2,s2 in entries:
+                        m=re.fullmatch(r'([1-5])\s*/\s*5',t2)
+                        if m and abs(y2-y)<40:npLevel=int(m.group(1))
+                level=self._skill_title(text)
+                if level is not None and x>700:
+                    titles.append((y,level,text))
+            if npLevel is not None and len(skills)>=3:break
+            fresh=[i for i in titles if i[2]not in skills]
+            for y,level,text in sorted(fresh,key=lambda i:i[0]):
+                if text not in skills:skills.append(text)
+            if npLevel is not None and len(skills)>=3:break
+            self.device.drag((1000,650),(1000,300),duration=.6)
+            time.sleep(.35)
+            img=self.screenshot()
+        levels=[]
+        for text in skills:
+            m=re.search(r'等级\s*(\d+)',text)
+            levels.append(int(m.group(1))if m else None)
+        return levels,skills[:3],npLevel
+    def _read_servant_detail(self,img,level,maxlevel):
+        name=self._name_from_top(img)
+        class_text=self._text(img,(1100,40,1280,90))
+        levels,skill_texts,npLevel=self._read_skills(img)
+        data={'name':name,'className':class_text,'level':level,'maxLevel':maxlevel,'skills':levels,'skillTitles':skill_texts,'npLevel':npLevel}
+        logger.info(f'Servant {name} Lv{level} skills{levels} NP{npLevel}')
+        return data
+    def _read_ce_detail(self,img,level,maxlevel):
+        name=self._name_from_top(img)
+        # level/max level is in the right pane under "等级"
+        for text,x,y,score in self._ocr(img,(680,230,1160,340),3.0):
+            m=re.search(r'(\d{1,3})\s*/\s*(\d{1,3})',text)
+            if m:level,maxlevel=int(m.group(1)),int(m.group(2));break
+        cost=None
+        cost_entries=self._ocr(img,(980,300,1210,380),3.0)
+        for i,(text,x,y,score)in enumerate(cost_entries):
+            if'消耗'in text:
+                # generally the number is on the same line, to the right
+                for t2,x2,y2,s2 in cost_entries:
+                    if abs(y2-y)<25 and x2>x+20 and t2.isdigit():
+                        cost=int(t2);break
+                if cost is None:
+                    for t2,x2,y2,s2 in cost_entries:
+                        if t2.isdigit()and 10<=int(t2)<40:cost=int(t2);break
+        effect_texts=[]
+        for text,x,y,score in self._ocr(img,(700,430,1200,719),2.0):
+            if any(k in text for k in('付与','效果','提升','增加','回避','无敌','宝具','攻击力','生命值')):
+                effect_texts.append(text)
+        effect='\n'.join(dict.fromkeys(effect_texts))
+        data={'name':name,'level':level,'maxLevel':maxlevel,'cost':cost,'effect':effect,'maxLimitBreak':'最大解放'in effect}
+        logger.info(f'CE {name} Lv{level}/{maxlevel} cost{cost}')
+        return data
+    def scan_servants(self,expected=None,max_pages=30):
+        img=self.screenshot()
+        if not self.is_servant_list(img):raise RuntimeError('请在模拟器打开“从者强化”的选择从者界面后开始扫描')
+        count=self._read_count(img,'持有从者')or expected
+        self.progress(f'识别到从者数量 {count}')
+        seen={}
+        no_new=0
+        for page in range(max_pages):
+            img=self.screenshot()
+            cards=self._read_cards(img)
+            new_this=0
+            for row,col,level,maxlevel in cards:
+                if self.stop and self.stop.is_set():break
+                if count and len(seen)>=count:break
+                d=self._open_detail(row,col,'servant')
+                if d is None:continue
+                data=self._read_servant_detail(d,level,maxlevel)
+                self._close_detail()
+                name=data.get('name')
+                if not name:continue
+                if name not in seen:seen[name]=True;new_this+=1
+                upsertServant(self.box,data)
+                self.progress(f'从者 {len(seen)} / {count}')
+                saveBox(self.box,self.path)
+            if self.stop and self.stop.is_set():break
+            if count and len(seen)>=count:break
+            no_new=no_new+1 if new_this==0 else 0
+            if no_new>=2:break
+            self.device.drag((1000,650),(1000,224),duration=.8)
+            time.sleep(.6)
+        logger.info(f'Servant scan finished: {len(seen)} / {count}')
+        return self.box
+    def scan_ces(self,expected=None,max_pages=30):
+        img=self.screenshot()
+        if not self.is_ce_list(img):raise RuntimeError('请在模拟器打开“概念礼装强化&进化”的选择礼装界面后开始扫描')
+        count=self._read_count(img,'持有概念礼装')or expected
+        self.progress(f'识别到礼装数量 {count}')
+        seen={}
+        no_new=0
+        for page in range(max_pages):
+            img=self.screenshot()
+            cards=self._read_cards(img)
+            new_this=0
+            for row,col,level,maxlevel in cards:
+                if self.stop and self.stop.is_set():break
+                if count and len(seen)>=count:break
+                d=self._open_detail(row,col,'ce')
+                if d is None:continue
+                data=self._read_ce_detail(d,level,maxlevel)
+                self._close_detail()
+                name=data.get('name')
+                if not name:continue
+                if name not in seen:seen[name]=True;new_this+=1
+                upsertCE(self.box,data)
+                self.progress(f'礼装 {len(seen)} / {count}')
+                saveBox(self.box,self.path)
+            if self.stop and self.stop.is_set():break
+            if count and len(seen)>=count:break
+            no_new=no_new+1 if new_this==0 else 0
+            if no_new>=2:break
+            self.device.drag((1000,650),(1000,224),duration=.8)
+            time.sleep(.6)
+        logger.info(f'CE scan finished: {len(seen)} / {count}')
+        return self.box
+
+def scan_servants(**kwargs):return BoxScanner(**kwargs).scan_servants()
+def scan_craft_essences(**kwargs):return BoxScanner(**kwargs).scan_ces()
