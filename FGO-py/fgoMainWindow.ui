@@ -442,6 +442,9 @@
     <addaction name="MENU_SCRIPT_SYNTHESIS"/>
     <addaction name="MENU_SCRIPT_SUMMONHISTORY"/>
     <addaction name="MENU_SCRIPT_EXPBALL"/>
+    <addaction name="separator"/>
+    <addaction name="MENU_CONTROL_SCANBOX"/>
+    <addaction name="MENU_CONTROL_OLGA"/>
    </widget>
    <widget class="QMenu" name="MENU_CONTROL">
     <property name="title">
@@ -461,8 +464,6 @@
     <addaction name="MENU_CONTROL_169"/>
     <addaction name="MENU_CONTROL_NOTIFY"/>
     <addaction name="MENU_CONTROL_NOTIFYTEST"/>
-    <addaction name="MENU_CONTROL_SCANBOX"/>
-    <addaction name="MENU_CONTROL_OLGA"/>
     <addaction name="separator"/>
     <addaction name="MENU_CONTROL_BENCH"/>
     <addaction name="MENU_CONTROL_EXEC"/>

@@ -46,16 +46,16 @@ class BoxScanner:
         return None
     def is_servant_list(self,img):
         text=self._text(img,(0,0,700,160))
-        return'从者强化'in text or'持有从者'in text
+        return'请选择想要强化的从者'in text or('持有从者'in text and'等级顺序'in text)
     def is_ce_list(self,img):
         text=self._text(img,(0,0,750,160))
-        return'概念礼装强化'in text or'持有概念礼装'in text
+        return'持有概念礼装'in text
     def is_servant_detail(self,img):
         text=self._text(img,(500,80,1200,180))
         return'能力'in text and('资料'in text or'战斗形象'in text)
     def is_ce_detail(self,img):
         text=self._text(img,(500,80,1200,180))
-        return'详细信息'in text or('能力'in text and'概念礼装'in text)
+        return'详细信息'in text
     def _read_level(self,img,x1,x2,y1,y2):
         for dy in(0,-6,6):
             for scale in(4.0,3.0):
@@ -102,12 +102,22 @@ class BoxScanner:
             img=self.screenshot()
         return None
     def _open_detail(self,row,col,kind):
-        self.device.longTouch((TAP_X[col],TAP_Y[row]),duration=.8)
+        self.device.longTouch((TAP_X[col],TAP_Y[row]),duration=2.0)
         time.sleep(.35)
         img=self._wait_detail(self.screenshot(),kind)
         if img is None:
-            logger.warning(f'Detail not opened at row {row+1} col {col+1}')
+            logger.warning(f'Detail not opened at row {row+1} col {col+1}; top={self._text(self.screenshot(),(0,0,700,160))[:80]}')
+            self._recover_list(kind)
         return img
+    def _recover_list(self,kind):
+        try:
+            for _ in range(2):
+                img=self.screenshot()
+                if(kind=='servant'and self.is_servant_list(img))or(kind=='ce'and self.is_ce_list(img)):return
+                self.device.I.keyevent('BACK')
+                time.sleep(.6)
+        except Exception as e:
+            logger.warning(f'Recover list failed: {e}')
     def _close_detail(self):
         self.device.touch((40,40))
         time.sleep(.45)
