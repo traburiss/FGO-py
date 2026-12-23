@@ -128,7 +128,7 @@ class Android(Airtest):
         with self.mutex:
             send('d',p)
             time.sleep(duration)
-            send('u 0\nc\n')
+            self.touch_proxy.handle('u 0\nc\n')
             time.sleep(.05)
     def drag(self,begin,end,duration=.8):
         p1,p2=[numpy.array(self._touch_point_by_orientation([i[j]/self.scale+self.border[j]+self.render[j]for j in range(2)]))for i in(begin,end)]
@@ -142,7 +142,7 @@ class Android(Airtest):
                 send('m',p1+delta*(i/steps))
                 time.sleep(duration/steps)
             time.sleep(.15)
-            send('u 0\nc\n')
+            self.touch_proxy.handle('u 0\nc\n')
             time.sleep(.05)
     def swipe(self,begin,end):
         p1,p2=[numpy.array(self._touch_point_by_orientation([i[j]/self.scale+self.border[j]+self.render[j]for j in range(2)]))for i in(begin,end)]
