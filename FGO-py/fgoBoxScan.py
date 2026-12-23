@@ -138,6 +138,15 @@ class BoxScanner:
                     for t2,x2,y2,s2 in entries:
                         m=re.fullmatch(r'([1-5])\s*/\s*5',t2)
                         if m and abs(y2-y)<40:npLevel=int(m.group(1))
+                    if npLevel is None:
+                        # 有些截图里数值很小或被识别成别的字符，单独裁出标签右侧再试一次
+                        try:
+                            crop=img[max(0,int(y)-35):min(img.shape[0],int(y)+75),max(0,int(x)-20):min(img.shape[1],int(x)+450)]
+                            for t2,x2,y2,s2 in self._ocr(crop,None,2.0):
+                                m=re.search(r'([1-5])\s*[/／]\s*[1-5]',t2)or re.search(r'([1-5])\s*[/／]?\s*5',t2)
+                                if m:npLevel=int(m.group(1));break
+                        except Exception as e:
+                            logger.debug(f'NP level fallback failed: {e}')
                 level=self._skill_title(text)
                 if level is not None and x>700:
                     titles.append((y,level,text))
@@ -158,6 +167,7 @@ class BoxScanner:
         name=self._name_from_top(img)
         class_text=self._text(img,(1100,40,1280,90))
         levels,skill_texts,npLevel=self._read_skills(img)
+        if npLevel is None:logger.warning(f'NP level not found for {name}')
         data={'name':name,'className':class_text,'level':level,'maxLevel':maxlevel,'skills':levels,'skillTitles':skill_texts,'npLevel':npLevel}
         logger.info(f'Servant {name} Lv{level} skills{levels} NP{npLevel}')
         return data
