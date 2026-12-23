@@ -159,7 +159,7 @@ class BoxScanner:
             time.sleep(.35)
             img=self.screenshot()
         levels=[]
-        for text in skills:
+        for text in skills[:3]:
             m=re.search(r'等级\s*(\d+)',text)
             levels.append(int(m.group(1))if m else None)
         return levels,skills[:3],npLevel
