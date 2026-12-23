@@ -127,26 +127,32 @@ class BoxScanner:
         if any(word in text for word in SKILL_BAD_WORDS):return None
         m=re.search(r'等级\s*(\d+)',text)
         return int(m.group(1))if m else None
+    def _npLevelFromOcr(self,entries,img):
+        npLevel=None
+        for text,x,y,score in entries:
+            if'宝具等级'in text:
+                for t2,x2,y2,s2 in entries:
+                    m=re.fullmatch(r'([1-5])\s*/\s*5',t2)
+                    if m and abs(y2-y)<40:npLevel=int(m.group(1))
+                if npLevel is None:
+                    # 有些截图里数值很小或被识别成别的字符，单独裁出标签右侧再试一次
+                    try:
+                        crop=img[max(0,int(y)-35):min(img.shape[0],int(y)+75),max(0,int(x)-20):min(img.shape[1],int(x)+450)]
+                        for t2,x2,y2,s2 in self._ocr(crop,None,2.0):
+                            m=re.search(r'([1-5])\s*[/／]\s*[1-5]',t2)or re.search(r'([1-5])\s*[/／]?\s*5',t2)
+                            if m:npLevel=int(m.group(1));break
+                    except Exception as e:
+                        logger.debug(f'NP level fallback failed: {e}')
+        return npLevel
     def _read_skills(self,img):
         skills=[]
         titles=[]
         npLevel=None
-        for step in range(14):
+        for step in range(20):
             entries=self._ocr(img,(500,130,1200,720),1.0)
+            got=self._npLevelFromOcr(entries,img)
+            if got is not None:npLevel=got
             for text,x,y,score in entries:
-                if'宝具等级'in text:
-                    for t2,x2,y2,s2 in entries:
-                        m=re.fullmatch(r'([1-5])\s*/\s*5',t2)
-                        if m and abs(y2-y)<40:npLevel=int(m.group(1))
-                    if npLevel is None:
-                        # 有些截图里数值很小或被识别成别的字符，单独裁出标签右侧再试一次
-                        try:
-                            crop=img[max(0,int(y)-35):min(img.shape[0],int(y)+75),max(0,int(x)-20):min(img.shape[1],int(x)+450)]
-                            for t2,x2,y2,s2 in self._ocr(crop,None,2.0):
-                                m=re.search(r'([1-5])\s*[/／]\s*[1-5]',t2)or re.search(r'([1-5])\s*[/／]?\s*5',t2)
-                                if m:npLevel=int(m.group(1));break
-                        except Exception as e:
-                            logger.debug(f'NP level fallback failed: {e}')
                 level=self._skill_title(text)
                 if level is not None and x>700:
                     titles.append((y,level,text))
@@ -154,10 +160,24 @@ class BoxScanner:
             fresh=[i for i in titles if i[2]not in skills]
             for y,level,text in sorted(fresh,key=lambda i:i[0]):
                 if text not in skills:skills.append(text)
-            if npLevel is not None and len(skills)>=3:break
+            if len(skills)>=3:
+                # 三个主动技能都已经读到；NP 在很长的技能描述之后，先跳到底再往上找，避免固定步长翻过头
+                break
             self.device.drag((1000,620),(1000,420),duration=.6)
             time.sleep(.35)
             img=self.screenshot()
+        if npLevel is None and len(skills)>=3:
+            for _ in range(7):
+                self.device.drag((1000,650),(1000,150),duration=.4)
+                time.sleep(.15)
+            for step in range(30):
+                img=self.screenshot()
+                entries=self._ocr(img,(500,130,1200,720),1.0)
+                got=self._npLevelFromOcr(entries,img)
+                if got is not None:
+                    npLevel=got;break
+                self.device.drag((1000,200),(1000,400),duration=.6)
+                time.sleep(.35)
         levels=[]
         for text in skills[:3]:
             m=re.search(r'等级\s*(\d+)',text)
