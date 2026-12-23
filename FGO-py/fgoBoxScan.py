@@ -210,13 +210,18 @@ class BoxScanner:
                         if t2.isdigit()and 10<=int(t2)<40:cost=int(t2);break
         effect_texts=[]
         for text,x,y,score in self._ocr(img,(700,430,1200,719),2.0):
-            if any(k in text for k in('付与','效果','提升','增加','回避','无敌','宝具','攻击力','生命值')):
+            if any(k in text for k in('付与','效果','提升','增加','回避','无敌','宝具','攻击力','生命值','最大解放')):
                 effect_texts.append(text)
         effect='\n'.join(dict.fromkeys(effect_texts))
         data={'name':name,'level':level,'maxLevel':maxlevel,'cost':cost,'effect':effect,'maxLimitBreak':'最大解放'in effect}
         logger.info(f'CE {name} Lv{level}/{maxlevel} cost{cost}')
         return data
-    def scan_servants(self,expected=None,max_pages=30):
+    def _scroll_list_down(self):
+        # 列表翻页：使用快速滑动，和 FGO-py 其他列表滚动一致；慢速 drag 在选从者列表上可能不触发滚动
+        time.sleep(.3)
+        self.device.swipe((1000,600),(1000,300))
+        time.sleep(1.0)
+    def scan_servants(self,expected=None,max_pages=80):
         img=self.screenshot()
         if not self.is_servant_list(img):raise RuntimeError('请在模拟器打开“从者强化”的选择从者界面后开始扫描')
         count=self._read_count(img,'持有从者')or expected
@@ -226,6 +231,7 @@ class BoxScanner:
         for page in range(max_pages):
             img=self.screenshot()
             cards=self._read_cards(img)
+            logger.info(f'Page {page+1}: {len(cards)} cards, already {len(seen)}/{count}')
             new_this=0
             for row,col,level,maxlevel in cards:
                 if self.stop and self.stop.is_set():break
@@ -244,11 +250,10 @@ class BoxScanner:
             if count and len(seen)>=count:break
             no_new=no_new+1 if new_this==0 else 0
             if no_new>=2:break
-            self.device.drag((1000,650),(1000,224),duration=.8)
-            time.sleep(.6)
+            self._scroll_list_down()
         logger.info(f'Servant scan finished: {len(seen)} / {count}')
         return self.box
-    def scan_ces(self,expected=None,max_pages=30):
+    def scan_ces(self,expected=None,max_pages=80):
         img=self.screenshot()
         if not self.is_ce_list(img):raise RuntimeError('请在模拟器打开“概念礼装强化&进化”的选择礼装界面后开始扫描')
         count=self._read_count(img,'持有概念礼装')or expected
@@ -258,6 +263,7 @@ class BoxScanner:
         for page in range(max_pages):
             img=self.screenshot()
             cards=self._read_cards(img)
+            logger.info(f'Page {page+1}: {len(cards)} cards, already {len(seen)}/{count}')
             new_this=0
             for row,col,level,maxlevel in cards:
                 if self.stop and self.stop.is_set():break
@@ -276,8 +282,7 @@ class BoxScanner:
             if count and len(seen)>=count:break
             no_new=no_new+1 if new_this==0 else 0
             if no_new>=2:break
-            self.device.drag((1000,650),(1000,224),duration=.8)
-            time.sleep(.6)
+            self._scroll_list_down()
         logger.info(f'CE scan finished: {len(seen)} / {count}')
         return self.box
 
