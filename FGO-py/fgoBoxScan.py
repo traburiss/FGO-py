@@ -131,7 +131,7 @@ class BoxScanner:
         skills=[]
         titles=[]
         npLevel=None
-        for step in range(7):
+        for step in range(14):
             entries=self._ocr(img,(500,130,1200,720),1.0)
             for text,x,y,score in entries:
                 if'宝具等级'in text:
@@ -155,7 +155,7 @@ class BoxScanner:
             for y,level,text in sorted(fresh,key=lambda i:i[0]):
                 if text not in skills:skills.append(text)
             if npLevel is not None and len(skills)>=3:break
-            self.device.drag((1000,650),(1000,300),duration=.6)
+            self.device.drag((1000,620),(1000,420),duration=.6)
             time.sleep(.35)
             img=self.screenshot()
         levels=[]
