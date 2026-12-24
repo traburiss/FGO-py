@@ -194,10 +194,22 @@ def ceSlotScore(svt,wave,ce):
 def planFire(box,costLimit=111):
     data=loadData()
     servants=[]
+    seen_servants=set()
     for scan in box.get('servants',[]):
         atlas=findServant(scan)
-        if atlas:servants.append(buildServant(scan,atlas))
-    ces=[c for c in box.get('craftEssences',[])if c.get('name')]
+        if not atlas:continue
+        sid=atlas.get('id')or atlas.get('collectionNo')
+        if sid in seen_servants:
+            logger.warning(f'Duplicate servant skipped: {scan.get("name")} -> {atlas.get("name")}')
+            continue
+        seen_servants.add(sid)
+        servants.append(buildServant(scan,atlas))
+    ces=[]
+    seen_ce=set()
+    for c in box.get('craftEssences',[]):
+        n=_norm(c.get('name')or'')
+        if not n or n in seen_ce:continue
+        seen_ce.add(n);ces.append(c)
     if len(servants)<30:raise ValueError(f'可用从者不足 30 个（读到 {len(servants)}）')
     if len(ces)<30:raise ValueError(f'可用礼装不足 30 张（读到 {len(ces)}）')
     waves=FIRE_WAVES
