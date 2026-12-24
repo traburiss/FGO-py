@@ -88,6 +88,14 @@ class BoxScanner:
                 level,maxlevel=self._read_level(img,x1,x2,y1,y2)
                 if level is not None:cards.append((row,col,level,maxlevel))
         return cards
+    def _card_key(self,img,row,col,kind):
+        # 卡片头像区域的感知哈希；用于跨页跳过滚动重叠造成的重复卡片
+        x=TAP_X[col];y=TAP_Y[row]
+        crop=img[max(0,y-35):min(img.shape[0],y+35),max(0,x-55):min(img.shape[1],x+55)]
+        if crop.size==0:return None
+        gray=cv2.cvtColor(crop,cv2.COLOR_BGR2GRAY)
+        small=cv2.resize(gray,(16,16),interpolation=cv2.INTER_AREA)
+        return (kind,tuple((small>small.mean()).flatten().tolist()))
     def _name_from_top(self,img):
         best=None
         for text,x,y,score in self._ocr(img,(600,0,1280,50),1.0):
@@ -219,7 +227,7 @@ class BoxScanner:
     def _scroll_list_down(self):
         # 列表翻页：使用快速滑动，和 FGO-py 其他列表滚动一致；慢速 drag 在选从者列表上可能不触发滚动
         time.sleep(.3)
-        self.device.swipe((1000,600),(1000,300))
+        self.device.swipe((1000,600),(1000,32))
         time.sleep(1.0)
     def scan_servants(self,expected=None,max_pages=80):
         img=self.screenshot()
@@ -227,6 +235,7 @@ class BoxScanner:
         count=self._read_count(img,'持有从者')or expected
         self.progress(f'识别到从者数量 {count}')
         seen={}
+        seen_keys=set()
         no_new=0
         for page in range(max_pages):
             img=self.screenshot()
@@ -236,12 +245,15 @@ class BoxScanner:
             for row,col,level,maxlevel in cards:
                 if self.stop and self.stop.is_set():break
                 if count and len(seen)>=count:break
+                key=self._card_key(img,row,col,'servant')
+                if key is not None and key in seen_keys:continue
                 d=self._open_detail(row,col,'servant')
                 if d is None:continue
                 data=self._read_servant_detail(d,level,maxlevel)
                 self._close_detail()
                 name=data.get('name')
                 if not name:continue
+                if key is not None:seen_keys.add(key)
                 if name not in seen:seen[name]=True;new_this+=1
                 upsertServant(self.box,data)
                 self.progress(f'从者 {len(seen)} / {count}')
@@ -259,6 +271,7 @@ class BoxScanner:
         count=self._read_count(img,'持有概念礼装')or expected
         self.progress(f'识别到礼装数量 {count}')
         seen={}
+        seen_keys=set()
         no_new=0
         for page in range(max_pages):
             img=self.screenshot()
@@ -268,12 +281,15 @@ class BoxScanner:
             for row,col,level,maxlevel in cards:
                 if self.stop and self.stop.is_set():break
                 if count and len(seen)>=count:break
+                key=self._card_key(img,row,col,'ce')
+                if key is not None and key in seen_keys:continue
                 d=self._open_detail(row,col,'ce')
                 if d is None:continue
                 data=self._read_ce_detail(d,level,maxlevel)
                 self._close_detail()
                 name=data.get('name')
                 if not name:continue
+                if key is not None:seen_keys.add(key)
                 if name not in seen:seen[name]=True;new_this+=1
                 upsertCE(self.box,data)
                 self.progress(f'礼装 {len(seen)} / {count}')
