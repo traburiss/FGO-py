@@ -81,16 +81,44 @@ class BoxScanner:
                             level=int(digits[-len(str(maxlevel)):])
                     return level,maxlevel
         return None,None
+    def _parse_level(self,text):
+        m=re.search(r'(\d{1,3})\s*/\s*(\d{1,3})',text)
+        if m:return int(m.group(1)),int(m.group(2))
+        digits=re.findall(r'\d+',text)
+        if not digits:return None
+        number=digits[-1]
+        for i in range(1,len(number)):
+            a,b=int(number[:i]),int(number[i:])
+            if b in(20,40,60,80,100,120)and a<=b:return a,b
+        return None
+    def _read_level_y(self,img,x1,x2,y1,y2):
+        for dy in(0,-6,6):
+            for scale in(4.0,3.0):
+                for text,x,y,score in self._ocr(img,(x1,max(0,y1+dy),x2,y2+dy),scale):
+                    lvl=self._parse_level(text)
+                    if lvl is None:continue
+                    return lvl[0],lvl[1],y
+        return None
     def _read_cards(self,img):
-        cards=[]
+        # 不假设列表刚好对齐到固定行：按列读取实际位置，滚动到任意位置也能扫描
+        cards={}
+        def add(col,y,level,maxlevel):
+            y=round(y)
+            for k in cards:
+                if k[0]==col and abs(k[1]-y)<25:return
+            cards[(col,y)]=(col,y,level,maxlevel)
+        for col,(x1,x2)in enumerate(COLS):
+            for text,x,y,score in self._ocr(img,(x1,160,x2,720),2.0):
+                lvl=self._parse_level(text)
+                if lvl is not None:add(col,y,lvl[0],lvl[1])
+        # 顶部/边缘卡片在长条 OCR 里偶尔会把 X/5 拆开，补一次固定格子的裁剪识别
         for row,(y1,y2)in enumerate(ROWS):
             for col,(x1,x2)in enumerate(COLS):
-                level,maxlevel=self._read_level(img,x1,x2,y1,y2)
-                if level is not None:cards.append((row,col,level,maxlevel))
-        return cards
-    def _card_key(self,img,row,col,kind):
+                res=self._read_level_y(img,x1,x2,y1,y2)
+                if res is not None:add(col,res[2],res[0],res[1])
+        return sorted(cards.values(),key=lambda v:(v[1],v[0]))
+    def _card_key(self,img,x,y,kind):
         # 卡片头像区域的感知哈希；用于跨页跳过滚动重叠造成的重复卡片
-        x=TAP_X[col];y=TAP_Y[row]
         crop=img[max(0,y-35):min(img.shape[0],y+35),max(0,x-55):min(img.shape[1],x+55)]
         if crop.size==0:return None
         gray=cv2.cvtColor(crop,cv2.COLOR_BGR2GRAY)
@@ -109,12 +137,12 @@ class BoxScanner:
             time.sleep(.2)
             img=self.screenshot()
         return None
-    def _open_detail(self,row,col,kind):
-        self.device.longTouch((TAP_X[col],TAP_Y[row]),duration=2.0)
+    def _open_detail(self,x,y,kind):
+        self.device.longTouch((x,y),duration=2.0)
         time.sleep(.35)
         img=self._wait_detail(self.screenshot(),kind)
         if img is None:
-            logger.warning(f'Detail not opened at row {row+1} col {col+1}; top={self._text(self.screenshot(),(0,0,700,160))[:80]}')
+            logger.warning(f'Detail not opened at x={x} y={y}; top={self._text(self.screenshot(),(0,0,700,160))[:80]}')
             self._recover_list(kind)
         return img
     def _recover_list(self,kind):
@@ -227,7 +255,7 @@ class BoxScanner:
     def _scroll_list_down(self):
         # 列表翻页：使用快速滑动，和 FGO-py 其他列表滚动一致；慢速 drag 在选从者列表上可能不触发滚动
         time.sleep(.3)
-        self.device.swipe((1000,600),(1000,32))
+        self.device.swipe((1000,600),(1000,300))
         time.sleep(1.0)
     def scan_servants(self,expected=None,max_pages=80):
         img=self.screenshot()
@@ -242,12 +270,13 @@ class BoxScanner:
             cards=self._read_cards(img)
             logger.info(f'Page {page+1}: {len(cards)} cards, already {len(seen)}/{count}')
             new_this=0
-            for row,col,level,maxlevel in cards:
+            for col,y,level,maxlevel in cards:
                 if self.stop and self.stop.is_set():break
                 if count and len(seen)>=count:break
-                key=self._card_key(img,row,col,'servant')
+                tap_y=min(710,y+62)
+                key=self._card_key(img,TAP_X[col],tap_y,'servant')
                 if key is not None and key in seen_keys:continue
-                d=self._open_detail(row,col,'servant')
+                d=self._open_detail(TAP_X[col],tap_y,'servant')
                 if d is None:continue
                 data=self._read_servant_detail(d,level,maxlevel)
                 self._close_detail()
@@ -278,12 +307,13 @@ class BoxScanner:
             cards=self._read_cards(img)
             logger.info(f'Page {page+1}: {len(cards)} cards, already {len(seen)}/{count}')
             new_this=0
-            for row,col,level,maxlevel in cards:
+            for col,y,level,maxlevel in cards:
                 if self.stop and self.stop.is_set():break
                 if count and len(seen)>=count:break
-                key=self._card_key(img,row,col,'ce')
+                tap_y=min(710,y+62)
+                key=self._card_key(img,TAP_X[col],tap_y,'ce')
                 if key is not None and key in seen_keys:continue
-                d=self._open_detail(row,col,'ce')
+                d=self._open_detail(TAP_X[col],tap_y,'ce')
                 if d is None:continue
                 data=self._read_ce_detail(d,level,maxlevel)
                 self._close_detail()
