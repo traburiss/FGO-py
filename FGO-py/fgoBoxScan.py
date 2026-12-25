@@ -23,6 +23,7 @@ class BoxScanner:
         self.progress=progress or (lambda msg:None)
         self.stop=stop
     def screenshot(self):return self.device.screenshot()
+    def _stopped(self):return self.stop is not None and self.stop.is_set()
     def _ocr(self,img,rect=None,scale=1.0):
         if rect is not None:img=img[rect[1]:rect[3],rect[0]:rect[2]]
         if scale!=1.0:img=cv2.resize(img,None,fx=scale,fy=scale,interpolation=cv2.INTER_CUBIC)
@@ -138,6 +139,7 @@ class BoxScanner:
         return best[0]if best else None
     def _wait_detail(self,img,kind):
         for _ in range(8):
+            if self._stopped():return None
             if(kind=='servant'and self.is_servant_detail(img))or(kind=='ce'and self.is_ce_detail(img)):return img
             time.sleep(.2)
             img=self.screenshot()
@@ -190,6 +192,7 @@ class BoxScanner:
         titles=[]
         npLevel=None
         for step in range(20):
+            if self._stopped():break
             entries=self._ocr(img,(500,130,1200,720),1.0)
             got=self._npLevelFromOcr(entries,img)
             if got is not None:npLevel=got
@@ -201,17 +204,17 @@ class BoxScanner:
             fresh=[i for i in titles if i[2]not in skills]
             for y,level,text in sorted(fresh,key=lambda i:i[0]):
                 if text not in skills:skills.append(text)
-            if len(skills)>=3:
-                # 三个主动技能都已经读到；NP 在很长的技能描述之后，先跳到底再往上找，避免固定步长翻过头
-                break
+            # 先继续向下扫 NP；只有长技能描述导致 20 步仍找不到时才跳到底再往上找
             self.device.drag((1000,620),(1000,420),duration=.6)
             time.sleep(.35)
             img=self.screenshot()
-        if npLevel is None and len(skills)>=3:
+        if npLevel is None and len(skills)>=3 and not self._stopped():
             for _ in range(7):
+                if self._stopped():break
                 self.device.drag((1000,650),(1000,150),duration=.4)
                 time.sleep(.15)
             for step in range(30):
+                if self._stopped():break
                 img=self.screenshot()
                 entries=self._ocr(img,(500,130,1200,720),1.0)
                 got=self._npLevelFromOcr(entries,img)
@@ -259,19 +262,14 @@ class BoxScanner:
         return data
     def _scroll_list_down(self):
         # 列表翻页：使用快速滑动，和 FGO-py 其他列表滚动一致；慢速 drag 在选从者列表上可能不触发滚动
+        if self._stopped():return
         time.sleep(.3)
+        if self._stopped():return
         self.device.swipe((1000,600),(1000,300))
         time.sleep(1.0)
-    def _scroll_list_top(self):
-        # 扫描前强制回到列表顶部，避免从中间某一行/某一列开始
-        for _ in range(25):
-            self.device.swipe((1000,250),(1000,650))
-            time.sleep(.15)
-        time.sleep(.8)
     def scan_servants(self,expected=None,max_pages=80):
         img=self.screenshot()
         if not self.is_servant_list(img):raise RuntimeError('请在模拟器打开“从者强化”的选择从者界面后开始扫描')
-        self._scroll_list_top()
         img=self.screenshot()
         count=self._read_count(img,'持有从者')or expected
         self.progress(f'识别到从者数量 {count}')
@@ -284,7 +282,7 @@ class BoxScanner:
             logger.info(f'Page {page+1}: {len(cards)} cards, already {len(seen)}/{count}, first={cards[0] if cards else None}')
             new_this=0
             for col,y,level,maxlevel in cards:
-                if self.stop and self.stop.is_set():break
+                if self._stopped():break
                 if count and len(seen)>=count:break
                 tap_y=min(710,y+62)
                 key=self._card_key(img,TAP_X[col],tap_y,'servant')
@@ -293,6 +291,7 @@ class BoxScanner:
                 if d is None:continue
                 data=self._read_servant_detail(d,level,maxlevel)
                 self._close_detail()
+                if self._stopped():break
                 name=data.get('name')
                 if not name:continue
                 if key is not None:seen_keys.add(key)
@@ -300,7 +299,7 @@ class BoxScanner:
                 upsertServant(self.box,data)
                 self.progress(f'从者 {len(seen)} / {count}')
                 saveBox(self.box,self.path)
-            if self.stop and self.stop.is_set():break
+            if self._stopped():break
             if count and len(seen)>=count:break
             no_new=no_new+1 if new_this==0 else 0
             if no_new>=2:break
@@ -310,7 +309,6 @@ class BoxScanner:
     def scan_ces(self,expected=None,max_pages=80):
         img=self.screenshot()
         if not self.is_ce_list(img):raise RuntimeError('请在模拟器打开“概念礼装强化&进化”的选择礼装界面后开始扫描')
-        self._scroll_list_top()
         img=self.screenshot()
         count=self._read_count(img,'持有概念礼装')or expected
         self.progress(f'识别到礼装数量 {count}')
@@ -323,7 +321,7 @@ class BoxScanner:
             logger.info(f'Page {page+1}: {len(cards)} cards, already {len(seen)}/{count}, first={cards[0] if cards else None}')
             new_this=0
             for col,y,level,maxlevel in cards:
-                if self.stop and self.stop.is_set():break
+                if self._stopped():break
                 if count and len(seen)>=count:break
                 tap_y=min(710,y+62)
                 key=self._card_key(img,TAP_X[col],tap_y,'ce')
@@ -332,6 +330,7 @@ class BoxScanner:
                 if d is None:continue
                 data=self._read_ce_detail(d,level,maxlevel)
                 self._close_detail()
+                if self._stopped():break
                 name=data.get('name')
                 if not name:continue
                 if key is not None:seen_keys.add(key)
@@ -339,7 +338,7 @@ class BoxScanner:
                 upsertCE(self.box,data)
                 self.progress(f'礼装 {len(seen)} / {count}')
                 saveBox(self.box,self.path)
-            if self.stop and self.stop.is_set():break
+            if self._stopped():break
             if count and len(seen)>=count:break
             no_new=no_new+1 if new_this==0 else 0
             if no_new>=2:break
