@@ -116,7 +116,12 @@ class BoxScanner:
             for col,(x1,x2)in enumerate(COLS):
                 res=self._read_level_y(img,x1,x2,y1,y2)
                 if res is not None:add(col,res[2],res[0],res[1])
-        return sorted(cards.values(),key=lambda v:(v[1],v[0]))
+        # 同一行的 OCR y 会有几像素误差，先按 y 聚成行，再按列从左到右排序
+        rows=[]
+        for card in sorted(cards.values(),key=lambda v:v[1]):
+            if rows and abs(card[1]-rows[-1][0][1])<30:rows[-1].append(card)
+            else:rows.append([card])
+        return[c for row in rows for c in sorted(row,key=lambda v:v[0])]
     def _card_key(self,img,x,y,kind):
         # 卡片头像区域的感知哈希；用于跨页跳过滚动重叠造成的重复卡片
         crop=img[max(0,y-35):min(img.shape[0],y+35),max(0,x-55):min(img.shape[1],x+55)]
@@ -257,9 +262,17 @@ class BoxScanner:
         time.sleep(.3)
         self.device.swipe((1000,600),(1000,300))
         time.sleep(1.0)
+    def _scroll_list_top(self):
+        # 扫描前强制回到列表顶部，避免从中间某一行/某一列开始
+        for _ in range(25):
+            self.device.swipe((1000,250),(1000,650))
+            time.sleep(.15)
+        time.sleep(.8)
     def scan_servants(self,expected=None,max_pages=80):
         img=self.screenshot()
         if not self.is_servant_list(img):raise RuntimeError('请在模拟器打开“从者强化”的选择从者界面后开始扫描')
+        self._scroll_list_top()
+        img=self.screenshot()
         count=self._read_count(img,'持有从者')or expected
         self.progress(f'识别到从者数量 {count}')
         seen={}
@@ -268,7 +281,7 @@ class BoxScanner:
         for page in range(max_pages):
             img=self.screenshot()
             cards=self._read_cards(img)
-            logger.info(f'Page {page+1}: {len(cards)} cards, already {len(seen)}/{count}')
+            logger.info(f'Page {page+1}: {len(cards)} cards, already {len(seen)}/{count}, first={cards[0] if cards else None}')
             new_this=0
             for col,y,level,maxlevel in cards:
                 if self.stop and self.stop.is_set():break
@@ -297,6 +310,8 @@ class BoxScanner:
     def scan_ces(self,expected=None,max_pages=80):
         img=self.screenshot()
         if not self.is_ce_list(img):raise RuntimeError('请在模拟器打开“概念礼装强化&进化”的选择礼装界面后开始扫描')
+        self._scroll_list_top()
+        img=self.screenshot()
         count=self._read_count(img,'持有概念礼装')or expected
         self.progress(f'识别到礼装数量 {count}')
         seen={}
@@ -305,7 +320,7 @@ class BoxScanner:
         for page in range(max_pages):
             img=self.screenshot()
             cards=self._read_cards(img)
-            logger.info(f'Page {page+1}: {len(cards)} cards, already {len(seen)}/{count}')
+            logger.info(f'Page {page+1}: {len(cards)} cards, already {len(seen)}/{count}, first={cards[0] if cards else None}')
             new_this=0
             for col,y,level,maxlevel in cards:
                 if self.stop and self.stop.is_set():break
