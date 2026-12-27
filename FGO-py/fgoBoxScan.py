@@ -292,7 +292,7 @@ class BoxScanner:
             for col,y,level,maxlevel in cards:
                 if self._stopped():break
                 if count and len(seen_servants)>=count:break
-                tap_y=min(710,y+62)
+                tap_y=min(705,y+45)
                 key=self._card_key(img,TAP_X[col],y,'servant')
                 if key is not None and key in seen_keys:continue
                 d=self._open_detail(TAP_X[col],tap_y,'servant')
@@ -332,7 +332,7 @@ class BoxScanner:
             for col,y,level,maxlevel in cards:
                 if self._stopped():break
                 if count and len(seen_keys)>=count:break
-                tap_y=min(710,y+62)
+                tap_y=min(705,y+45)
                 key=self._card_key(img,TAP_X[col],y,'ce')
                 if key is not None and key in seen_keys:continue
                 d=self._open_detail(TAP_X[col],tap_y,'ce')
