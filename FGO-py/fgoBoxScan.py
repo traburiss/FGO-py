@@ -2,7 +2,7 @@ import json,re,time
 import cv2,numpy as np
 import fgoDevice
 from fgoDetect import OCR
-from fgoBox import loadBox,saveBox,upsertServant,upsertCE
+from fgoBox import loadBox,saveBox,upsertServant,upsertCE,normalizeClassName
 from fgoLogging import getLogger
 logger=getLogger('BoxScan')
 
@@ -124,8 +124,8 @@ class BoxScanner:
             else:rows.append([card])
         return[c for row in rows for c in sorted(row,key=lambda v:v[0])]
     def _card_key(self,img,x,y,kind):
-        # 卡片头像区域的感知哈希；用于跨页跳过滚动重叠造成的重复卡片
-        crop=img[max(0,y-35):min(img.shape[0],y+35),max(0,x-55):min(img.shape[1],x+55)]
+        # y 是等级标签顶部；裁头像上半部（不包含贴边的下半部，底部卡片也能稳定识别）
+        crop=img[max(0,y+5):min(img.shape[0],y+65),max(0,x-55):min(img.shape[1],x+55)]
         if crop.size==0:return None
         gray=cv2.cvtColor(crop,cv2.COLOR_BGR2GRAY)
         small=cv2.resize(gray,(16,16),interpolation=cv2.INTER_AREA)
@@ -229,10 +229,16 @@ class BoxScanner:
         return levels,skills[:3],npLevel
     def _read_servant_detail(self,img,level,maxlevel):
         name=self._name_from_top(img)
-        class_text=self._text(img,(1100,40,1280,90))
+        class_text=normalizeClassName(self._text(img,(1100,40,1280,90)))
         levels,skill_texts,npLevel=self._read_skills(img)
         if npLevel is None:logger.warning(f'NP level not found for {name}')
         data={'name':name,'className':class_text,'level':level,'maxLevel':maxlevel,'skills':levels,'skillTitles':skill_texts,'npLevel':npLevel}
+        try:
+            from fgoOlga import findServant
+            atlas=findServant(data)
+            if atlas:data['servantId']=atlas.get('id')
+        except Exception as e:
+            logger.debug(f'Atlas lookup failed: {e}')
         logger.info(f'Servant {name} Lv{level} skills{levels} NP{npLevel}')
         return data
     def _read_ce_detail(self,img,level,maxlevel):
@@ -273,19 +279,19 @@ class BoxScanner:
         img=self.screenshot()
         count=self._read_count(img,'持有从者')or expected
         self.progress(f'识别到从者数量 {count}')
-        seen={}
         seen_keys=set()
+        seen_servants=set()
         no_new=0
         for page in range(max_pages):
             img=self.screenshot()
             cards=self._read_cards(img)
-            logger.info(f'Page {page+1}: {len(cards)} cards, already {len(seen)}/{count}, first={cards[0] if cards else None}')
+            logger.info(f'Page {page+1}: {len(cards)} cards, already {len(seen_servants)}/{count}, first={cards[0] if cards else None}')
             new_this=0
             for col,y,level,maxlevel in cards:
                 if self._stopped():break
-                if count and len(seen)>=count:break
+                if count and len(seen_servants)>=count:break
                 tap_y=min(710,y+62)
-                key=self._card_key(img,TAP_X[col],tap_y,'servant')
+                key=self._card_key(img,TAP_X[col],y,'servant')
                 if key is not None and key in seen_keys:continue
                 d=self._open_detail(TAP_X[col],tap_y,'servant')
                 if d is None:continue
@@ -294,17 +300,19 @@ class BoxScanner:
                 if self._stopped():break
                 name=data.get('name')
                 if not name:continue
+                ident=data.get('servantId')or key or ('fallback',name,normalizeClassName(data.get('className')),level,tuple(data.get('skills')or[]),data.get('npLevel'))
                 if key is not None:seen_keys.add(key)
-                if name not in seen:seen[name]=True;new_this+=1
+                if ident not in seen_servants:
+                    seen_servants.add(ident);new_this+=1
                 upsertServant(self.box,data)
-                self.progress(f'从者 {len(seen)} / {count}')
+                self.progress(f'从者 {len(seen_servants)} / {count}')
                 saveBox(self.box,self.path)
             if self._stopped():break
-            if count and len(seen)>=count:break
+            if count and len(seen_servants)>=count:break
             no_new=no_new+1 if new_this==0 else 0
             if no_new>=2:break
             self._scroll_list_down()
-        logger.info(f'Servant scan finished: {len(seen)} / {count}')
+        logger.info(f'Servant scan finished: {len(seen_servants)} / {count}')
         return self.box
     def scan_ces(self,expected=None,max_pages=80):
         img=self.screenshot()
@@ -312,19 +320,18 @@ class BoxScanner:
         img=self.screenshot()
         count=self._read_count(img,'持有概念礼装')or expected
         self.progress(f'识别到礼装数量 {count}')
-        seen={}
         seen_keys=set()
         no_new=0
         for page in range(max_pages):
             img=self.screenshot()
             cards=self._read_cards(img)
-            logger.info(f'Page {page+1}: {len(cards)} cards, already {len(seen)}/{count}, first={cards[0] if cards else None}')
+            logger.info(f'Page {page+1}: {len(cards)} cards, already {len(seen_keys)}/{count}, first={cards[0] if cards else None}')
             new_this=0
             for col,y,level,maxlevel in cards:
                 if self._stopped():break
-                if count and len(seen)>=count:break
+                if count and len(seen_keys)>=count:break
                 tap_y=min(710,y+62)
-                key=self._card_key(img,TAP_X[col],tap_y,'ce')
+                key=self._card_key(img,TAP_X[col],y,'ce')
                 if key is not None and key in seen_keys:continue
                 d=self._open_detail(TAP_X[col],tap_y,'ce')
                 if d is None:continue
@@ -333,17 +340,19 @@ class BoxScanner:
                 if self._stopped():break
                 name=data.get('name')
                 if not name:continue
-                if key is not None:seen_keys.add(key)
-                if name not in seen:seen[name]=True;new_this+=1
+                if key is None:key=('fallback',name,level,data.get('effect')or'')
+                if key in seen_keys:continue
+                seen_keys.add(key)
+                new_this+=1
                 upsertCE(self.box,data)
-                self.progress(f'礼装 {len(seen)} / {count}')
+                self.progress(f'礼装 {len(seen_keys)} / {count}')
                 saveBox(self.box,self.path)
             if self._stopped():break
-            if count and len(seen)>=count:break
+            if count and len(seen_keys)>=count:break
             no_new=no_new+1 if new_this==0 else 0
             if no_new>=2:break
             self._scroll_list_down()
-        logger.info(f'CE scan finished: {len(seen)} / {count}')
+        logger.info(f'CE scan finished: {len(seen_keys)} / {count}')
         return self.box
 
 def scan_servants(**kwargs):return BoxScanner(**kwargs).scan_servants()

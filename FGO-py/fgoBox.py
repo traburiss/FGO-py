@@ -1,4 +1,12 @@
 import json,os,time
+CLASS_NAMES=('身披角色者','伪装者','月之癌','降临者','裁定者','复仇者','狂战士','暗匿者','魔术师','盾兵','剑士','弓兵','枪兵','骑兵','越兽','兽','AlterEgo','他人格','刺客')
+
+def normalizeClassName(text):
+    text=text or''
+    for name in CLASS_NAMES:
+        if name in text:return name
+    return text.strip()
+
 BOX_PATH='fgoBox.json'
 DEFAULT={'version':1,'updated':0,'servants':[],'craftEssences':[]}
 
@@ -24,8 +32,14 @@ def saveBox(box,path=BOX_PATH):
 
 def upsertServant(box,servant):
     name=servant.get('name')or''
+    cls=normalizeClassName(servant.get('className')or'')
+    sid=servant.get('servantId')
+    if cls:servant['className']=cls
     for old in box['servants']:
-        if old.get('name')==name:
+        if sid is not None and old.get('servantId')==sid:
+            old.update({k:v for k,v in servant.items()if v is not None})
+            return old
+        if sid is None and old.get('servantId')is None and old.get('name')==name and normalizeClassName(old.get('className')or'')==cls:
             old.update({k:v for k,v in servant.items()if v is not None})
             return old
     box['servants'].append(servant)
