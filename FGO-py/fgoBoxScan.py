@@ -274,11 +274,19 @@ class BoxScanner:
         if self._stopped():return
         time.sleep(.3)
         if self._stopped():return
-        self.device.swipe((1000,600),(1000,100))
+        self.device.swipe((650,600),(650,100))
         time.sleep(1.0)
+    def _scroll_list_top(self):
+        # 从内容区域拖动（不要用 x=1000，那里是列表右侧滚动条）
+        for _ in range(20):
+            if self._stopped():return
+            self.device.swipe((650,200),(650,650))
+            time.sleep(.12)
+        time.sleep(.5)
     def scan_servants(self,expected=None,max_pages=80):
         img=self.screenshot()
         if not self.is_servant_list(img):raise RuntimeError('请在模拟器打开“从者强化”的选择从者界面后开始扫描')
+        self._scroll_list_top()
         img=self.screenshot()
         count=self._read_count(img,'持有从者')or expected
         fgoScanStatus.begin('servants',count)
@@ -326,6 +334,7 @@ class BoxScanner:
     def scan_ces(self,expected=None,max_pages=80):
         img=self.screenshot()
         if not self.is_ce_list(img):raise RuntimeError('请在模拟器打开“概念礼装强化&进化”的选择礼装界面后开始扫描')
+        self._scroll_list_top()
         img=self.screenshot()
         count=self._read_count(img,'持有概念礼装')or expected
         fgoScanStatus.begin('ces',count)
