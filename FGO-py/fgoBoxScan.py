@@ -204,7 +204,7 @@ class BoxScanner:
             fresh=[i for i in titles if i[2]not in skills]
             for y,level,text in sorted(fresh,key=lambda i:i[0]):
                 if text not in skills:skills.append(text)
-            # 先继续向下扫 NP；只有长技能描述导致 20 步仍找不到时才跳到底再往上找
+            if len(skills)>=3:break
             self.device.drag((1000,620),(1000,420),duration=.6)
             time.sleep(.35)
             img=self.screenshot()
@@ -236,10 +236,12 @@ class BoxScanner:
         try:
             from fgoOlga import findServant
             atlas=findServant(data)
-            if atlas:data['servantId']=atlas.get('id')
+            if atlas:
+                data['servantId']=atlas.get('id')
+                if not data.get('name'):data['name']=atlas.get('name')
         except Exception as e:
             logger.debug(f'Atlas lookup failed: {e}')
-        logger.info(f'Servant {name} Lv{level} skills{levels} NP{npLevel}')
+        logger.info(f'Servant {data.get("name")} Lv{level} skills{levels} NP{npLevel}')
         return data
     def _read_ce_detail(self,img,level,maxlevel):
         name=self._name_from_top(img)
@@ -271,7 +273,7 @@ class BoxScanner:
         if self._stopped():return
         time.sleep(.3)
         if self._stopped():return
-        self.device.swipe((1000,600),(1000,300))
+        self.device.swipe((1000,600),(1000,32))
         time.sleep(1.0)
     def scan_servants(self,expected=None,max_pages=80):
         img=self.screenshot()
