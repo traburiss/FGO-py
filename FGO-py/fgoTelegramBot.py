@@ -2,6 +2,7 @@ import json,threading,time
 from fgoLogging import getLogger
 from fgoNotify import telegramCall
 from fgoStatus import formatStatus
+from fgoScanStatus import formatScanStatus
 logger=getLogger('TelegramBot')
 _started=set()
 _lock=threading.Lock()
@@ -20,7 +21,8 @@ def commandOf(text):
 def replyFor(text):
     match commandOf(text):
         case'/status'|'/s':return formatStatus()
-        case'/help'|'/start':return'FGO-py 可用命令:\n/status 查询当前任务状态\n/help 显示本帮助'
+        case'/scan'|'/box':return formatScanStatus()
+        case'/help'|'/start':return'FGO-py 可用命令:\n/status 查询任务/扫描状态\n/scan 查询编成数据扫描状态\n/help 显示本帮助'
     return None
 
 class Bot(threading.Thread):
@@ -51,7 +53,7 @@ class Bot(threading.Thread):
                 if updates:self.offset=max(u['update_id']for u in updates)+1
         except Exception as e:logger.warning(f'Telegram bot start failed: {e}')
         try:
-            resp=telegramCall(self.config,self.param,'setMyCommands',post=True,timeout=10,data={'commands':json.dumps([{'command':'status','description':'查询当前任务状态'},{'command':'help','description':'显示帮助'},{'command':'start','description':'显示帮助'}])})
+            resp=telegramCall(self.config,self.param,'setMyCommands',post=True,timeout=10,data={'commands':json.dumps([{'command':'status','description':'查询任务/扫描状态'},{'command':'scan','description':'查询编成数据扫描状态'},{'command':'help','description':'显示帮助'},{'command':'start','description':'显示帮助'}])})
             if not resp.ok:logger.warning(f'Telegram setMyCommands failed: HTTP {resp.status_code}: {resp.text[:200]}')
         except Exception as e:logger.warning(f'Telegram setMyCommands failed: {e}')
         backoff=5

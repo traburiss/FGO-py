@@ -3,6 +3,7 @@ import cv2,numpy as np
 import fgoDevice
 from fgoDetect import OCR
 from fgoBox import loadBox,saveBox,upsertServant,upsertCE,normalizeClassName
+import fgoScanStatus
 from fgoLogging import getLogger
 logger=getLogger('BoxScan')
 
@@ -280,6 +281,7 @@ class BoxScanner:
         if not self.is_servant_list(img):raise RuntimeError('请在模拟器打开“从者强化”的选择从者界面后开始扫描')
         img=self.screenshot()
         count=self._read_count(img,'持有从者')or expected
+        fgoScanStatus.begin('servants',count)
         self.progress(f'识别到从者数量 {count}')
         seen_keys=set()
         seen_servants=set()
@@ -287,6 +289,7 @@ class BoxScanner:
         for page in range(max_pages):
             img=self.screenshot()
             cards=self._read_cards(img)
+            fgoScanStatus.page(page+1)
             logger.info(f'Page {page+1}: {len(cards)} cards, already {len(seen_servants)}/{count}, first={cards[0] if cards else None}')
             new_this=0
             for col,y,level,maxlevel in cards:
@@ -307,6 +310,7 @@ class BoxScanner:
                 if ident not in seen_servants:
                     seen_servants.add(ident);new_this+=1
                 upsertServant(self.box,data)
+                fgoScanStatus.update(len(seen_servants),count,name=data.get('name'))
                 self.progress(f'从者 {len(seen_servants)} / {count}')
                 saveBox(self.box,self.path)
             if self._stopped():break
@@ -314,6 +318,9 @@ class BoxScanner:
             no_new=no_new+1 if new_this==0 else 0
             if no_new>=2:break
             self._scroll_list_down()
+        stopped=self._stopped()
+        complete=bool(count)and len(seen_servants)>=count
+        fgoScanStatus.end(ok=complete,stopped=stopped,seen=len(seen_servants),total=count)
         logger.info(f'Servant scan finished: {len(seen_servants)} / {count}')
         return self.box
     def scan_ces(self,expected=None,max_pages=80):
@@ -321,12 +328,14 @@ class BoxScanner:
         if not self.is_ce_list(img):raise RuntimeError('请在模拟器打开“概念礼装强化&进化”的选择礼装界面后开始扫描')
         img=self.screenshot()
         count=self._read_count(img,'持有概念礼装')or expected
+        fgoScanStatus.begin('ces',count)
         self.progress(f'识别到礼装数量 {count}')
         seen_keys=set()
         no_new=0
         for page in range(max_pages):
             img=self.screenshot()
             cards=self._read_cards(img)
+            fgoScanStatus.page(page+1)
             logger.info(f'Page {page+1}: {len(cards)} cards, already {len(seen_keys)}/{count}, first={cards[0] if cards else None}')
             new_this=0
             for col,y,level,maxlevel in cards:
@@ -347,6 +356,7 @@ class BoxScanner:
                 seen_keys.add(key)
                 new_this+=1
                 upsertCE(self.box,data)
+                fgoScanStatus.update(len(seen_keys),count,name=data.get('name'))
                 self.progress(f'礼装 {len(seen_keys)} / {count}')
                 saveBox(self.box,self.path)
             if self._stopped():break
@@ -354,6 +364,9 @@ class BoxScanner:
             no_new=no_new+1 if new_this==0 else 0
             if no_new>=2:break
             self._scroll_list_down()
+        stopped=self._stopped()
+        complete=bool(count)and len(seen_keys)>=count
+        fgoScanStatus.end(ok=complete,stopped=stopped,seen=len(seen_keys),total=count)
         logger.info(f'CE scan finished: {len(seen_keys)} / {count}')
         return self.box
 

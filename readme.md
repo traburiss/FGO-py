@@ -185,7 +185,7 @@ FGO-py现已加入[Alas](https://github.com/LmeSzinc/AzurLaneAutoScript/)豪华�
 }
 ```
 `proxy` 也可以写在单个 `notifyParam` 里覆盖全局代理,支持 `http://`、`https://` 和 `socks5://`(SOCKS 需要安装 `PySocks`);`api_domain` 可改为自建/反代地址;`silent` 为 true 时静音通知  
-`command` 为 true 时额外开启机器人查询:向机器人发送 `/status`(或 `/s`)可查看当前脚本状态,`/help` 显示帮助;只回复 `notifyParam` 里配置的 chat_id,同一 token 只能被一个 FGO-py 进程轮询(该功能与 `notifyEnable` 推送开关相互独立)  
+`command` 为 true 时额外开启机器人查询:向机器人发送 `/status`(或 `/s`)可查看当前脚本/扫描状态,`/scan`(或 `/box`)查询编成数据扫描状态,`/help` 显示帮助;只回复 `notifyParam` 里配置的 chat_id,同一 token 只能被一个 FGO-py 进程轮询(该功能与 `notifyEnable` 推送开关相互独立)  
 获取 `token` 请找 @BotFather 创建机器人,`chat_id` 可以先给机器人发一条消息后访问 `https://api.telegram.org/bot<token>/getUpdates` 查看  
 在 CLI 中输入 `notify` 或点击 GUI「控制-测试推送」可以立即发送一条测试消息;若提示 `chat not found`,先给机器人发送 `/start`,再在 CLI 中输入 `notify -l` 查看 `getUpdates` 里的 chat id  
 掉落统计除了原有的 57 种再临/技能素材外,现在还识别 7 职阶的辉石/魔石/秘石、银棋/金像,以及各职阶和通用的 5 档种火(睿智的种火~猛火),通知、状态查询和循环日志里都会显示中文名  

@@ -79,4 +79,9 @@ def formatStatus():
         if isinstance(result,dict):
             if result.get('type')=='Main':lines.append(f'上次战斗: {result.get("battle",0)} 场 · 用时 {_fmtTime(result.get("time",0))}')
             elif result.get('type')=='Battle':lines.append(f'上次战斗: {result.get("turn",0)} 回合 · 用时 {_fmtTime(result.get("time",0))}')
+    try:
+        import fgoScanStatus
+        lines.append(fgoScanStatus.formatScanStatus())
+    except Exception:
+        pass
     return'\n'.join(lines)

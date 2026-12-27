@@ -3,6 +3,7 @@ from PySide6.QtCore import Qt,Signal
 from PySide6.QtWidgets import QDialog,QVBoxLayout,QHBoxLayout,QLabel,QPushButton,QSpinBox,QMessageBox
 import fgoDevice
 from fgoBox import loadBox
+import fgoScanStatus
 
 class BoxScanDialog(QDialog):
     progressSignal=Signal(str)
@@ -77,12 +78,14 @@ class BoxScanDialog(QDialog):
                 if kind=='servants':scanner.scan_servants()
                 else:scanner.scan_ces()
             except Exception as e:
+                fgoScanStatus.fail(str(e))
                 self.doneSignal.emit(False,str(e))
             else:
                 self.doneSignal.emit(True,'')
         threading.Thread(target=worker,daemon=True).start()
     def stop(self):
         self.stopEvent.set()
+        fgoScanStatus.markStopping()
         self.status.setText('正在停止（当前卡片完成后停止）...')
     def onDone(self,ok,msg):
         self.scanning=False
