@@ -273,7 +273,7 @@ class BoxScanner:
         if self._stopped():return
         time.sleep(.3)
         if self._stopped():return
-        self.device.swipe((1000,600),(1000,300))
+        self.device.swipe((1000,600),(1000,100))
         time.sleep(1.0)
     def scan_servants(self,expected=None,max_pages=80):
         img=self.screenshot()
