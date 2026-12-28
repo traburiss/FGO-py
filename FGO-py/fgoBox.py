@@ -47,8 +47,13 @@ def upsertServant(box,servant):
 
 def upsertCE(box,ce):
     name=ce.get('name')or''
+    card_key=ce.get('cardKey')
     for old in box['craftEssences']:
-        if old.get('name')==name:
+        if card_key is not None:
+            if old.get('cardKey')==card_key:
+                old.update({k:v for k,v in ce.items()if v is not None})
+                return old
+        elif old.get('cardKey')is None and old.get('name')==name:
             old.update({k:v for k,v in ce.items()if v is not None})
             return old
     box['craftEssences'].append(ce)

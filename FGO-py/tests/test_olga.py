@@ -14,6 +14,15 @@ class OlgaTest(unittest.TestCase):
         self.assertIsNotNone(atlas)
         self.assertEqual(atlas['collectionNo'],444)
 
+    def testSameNameDifferentClass(self):
+        data=fgoOlga.loadData()
+        class_cn={'lancer':'枪兵','caster':'魔术师','saber':'剑士','rider':'骑兵','archer':'弓兵','ruler':'裁定者'}
+        for target in('302400','500300','100900','402400','202000','402600'):
+            atlas=next(s for s in data['servants']if str(s.get('id'))==target)
+            scan={'name':atlas['name'],'className':class_cn.get(atlas['className'],atlas['className']),'skillTitles':[x['name']+'等级10'for x in atlas['skills'][:3]]}
+            matched=fgoOlga.findServant(scan)
+            self.assertEqual(str(matched['id']),target)
+
     def testFirePlan(self):
         data=json.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),'fgoGameData.json'),encoding='utf-8'))
         box={'servants':[],'craftEssences':[]}

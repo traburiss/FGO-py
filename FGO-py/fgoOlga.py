@@ -51,17 +51,32 @@ def loadData():
     global _DATA
     if _DATA is None:
         with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'fgoGameData.json'),encoding='utf-8')as f:_DATA=json.load(f)
-        _DATA['_by_name']={_norm(s['name']):s for s in _DATA['servants']}
     return _DATA
 
 def _skill_norm(s):return _norm(re.sub(r'等级\s*\d+','',s or ''))
 
+SCAN_CLASS_MAP={
+    '剑士':'saber','弓兵':'archer','枪兵':'lancer','骑兵':'rider','魔术师':'caster','暗匿者':'assassin',
+    '狂战士':'berserker','盾兵':'shielder','裁定者':'ruler','复仇者':'avenger','月之癌':'moonCancer',
+    '降临者':'foreigner','身披角色者':'pretender','伪装者':'pretender','越兽':'unBeastOlgaMarie','兽':'beast',
+    '他人格':'alterEgo','AlterEgo':'alterEgo',
+}
+
+def _scan_class(text):
+    text=text or''
+    for cn,en in SCAN_CLASS_MAP.items():
+        if cn in text:return en
+    return text
+
 def findServant(scan):
     data=loadData()
+    sid=scan.get('servantId')
+    if sid is not None:
+        for atlas in data['servants']:
+            if atlas.get('id')==sid:return atlas
     name=_norm(scan.get('name'))
-    byname=data['_by_name']
-    if name in byname:return byname[name]
     scanned=[_skill_norm(x)for x in(scan.get('skillTitles')or[])if x]
+    cls=_scan_class(scan.get('className'))
     best=None
     for atlas in data['servants']:
         nratio=difflib.SequenceMatcher(None,name,_norm(atlas['name'])).ratio()if name else 0
@@ -72,6 +87,7 @@ def findServant(scan):
                 if any(x and(y and(x==y or x in y or y in x or difflib.SequenceMatcher(None,x,y).ratio()>.8))for y in askills):hs+=1
             hs=hs/len(scanned)
         score=nratio*.9+hs*1.7
+        if cls and cls==atlas.get('className'):score+=.35
         if name and nratio>.9:score+=2
         if best is None or score>best[0]:best=(score,atlas)
     if best and best[0]>=.75:
@@ -208,8 +224,10 @@ def planFire(box,costLimit=111):
     seen_ce=set()
     for c in box.get('craftEssences',[]):
         n=_norm(c.get('name')or'')
-        if not n or n in seen_ce:continue
-        seen_ce.add(n);ces.append(c)
+        if not n:continue
+        key=c.get('cardKey')or c.get('ceId')or n
+        if key in seen_ce:continue
+        seen_ce.add(key);ces.append(c)
     if len(servants)<30:raise ValueError(f'可用从者不足 30 个（读到 {len(servants)}）')
     if len(ces)<30:raise ValueError(f'可用礼装不足 30 张（读到 {len(ces)}）')
     waves=FIRE_WAVES

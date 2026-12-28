@@ -1,4 +1,4 @@
-import json,re,time
+import json,re,time,hashlib
 import cv2,numpy as np
 import fgoDevice
 from fgoDetect import OCR
@@ -25,6 +25,7 @@ class BoxScanner:
         self.stop=stop
     def screenshot(self):return self.device.screenshot()
     def _stopped(self):return self.stop is not None and self.stop.is_set()
+    def _key_string(self,key):return hashlib.sha1(repr(key).encode()).hexdigest()
     def _ocr(self,img,rect=None,scale=1.0):
         if rect is not None:img=img[rect[1]:rect[3],rect[0]:rect[2]]
         if scale!=1.0:img=cv2.resize(img,None,fx=scale,fy=scale,interpolation=cv2.INTER_CUBIC)
@@ -242,7 +243,7 @@ class BoxScanner:
                 if not data.get('name'):data['name']=atlas.get('name')
         except Exception as e:
             logger.debug(f'Atlas lookup failed: {e}')
-        logger.info(f'Servant {data.get("name")} Lv{level} skills{levels} NP{npLevel}')
+        logger.info(f'Servant {data.get("name")} Lv{level} skills{levels} NP{npLevel} id={data.get("servantId")} class={data.get("className")}')
         return data
     def _read_ce_detail(self,img,level,maxlevel):
         name=self._name_from_top(img)
@@ -286,10 +287,11 @@ class BoxScanner:
     def scan_servants(self,expected=None,max_pages=80):
         img=self.screenshot()
         if not self.is_servant_list(img):raise RuntimeError('请在模拟器打开“从者强化”的选择从者界面后开始扫描')
+        fgoScanStatus.begin('servants',None)
         self._scroll_list_top()
         img=self.screenshot()
         count=self._read_count(img,'持有从者')or expected
-        fgoScanStatus.begin('servants',count)
+        fgoScanStatus.update(0,count)
         self.progress(f'识别到从者数量 {count}')
         seen_keys=set()
         seen_servants=set()
@@ -334,10 +336,11 @@ class BoxScanner:
     def scan_ces(self,expected=None,max_pages=80):
         img=self.screenshot()
         if not self.is_ce_list(img):raise RuntimeError('请在模拟器打开“概念礼装强化&进化”的选择礼装界面后开始扫描')
+        fgoScanStatus.begin('ces',None)
         self._scroll_list_top()
         img=self.screenshot()
         count=self._read_count(img,'持有概念礼装')or expected
-        fgoScanStatus.begin('ces',count)
+        fgoScanStatus.update(0,count)
         self.progress(f'识别到礼装数量 {count}')
         seen_keys=set()
         no_new=0
@@ -360,6 +363,7 @@ class BoxScanner:
                 if self._stopped():break
                 name=data.get('name')
                 if not name:continue
+                if key is not None:data['cardKey']=self._key_string(key)
                 if key is None:key=('fallback',name,level,data.get('effect')or'')
                 if key in seen_keys:continue
                 seen_keys.add(key)
