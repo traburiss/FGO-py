@@ -23,6 +23,17 @@ class OlgaTest(unittest.TestCase):
             matched=fgoOlga.findServant(scan)
             self.assertEqual(str(matched['id']),target)
 
+    def testRemovalTagsUseCurrentAbilities(self):
+        data=fgoOlga.loadData()
+        def tags(sid):return fgoOlga.extractTags(next(s for s in data['servants']if s.get('id')==sid))
+        mash=tags(800100)
+        self.assertNotIn('buff_remove',mash)
+        self.assertNotIn('debuff_clear',mash)
+        self.assertIn('buff_remove',tags(603100))
+        self.assertIn('buff_remove',tags(401900))
+        self.assertIn('debuff_clear',tags(401900))
+        self.assertNotIn('buff_remove',tags(1001200))
+
     def testReadinessFilter(self):
         self.assertFalse(fgoOlga.isServantUsable({'level':40,'maxLevel':40,'skills':[10,10,10]}))
         self.assertTrue(fgoOlga.isServantUsable({'level':80,'maxLevel':80,'skills':[1,1,1]}))

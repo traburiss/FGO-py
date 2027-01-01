@@ -105,7 +105,8 @@ def classAffinity(attacker,defender):
 
 def _allDetails(atlas):
     texts=[s.get('detail','')for s in atlas.get('skills',[])]
-    texts+=[n.get('detail','')for n in atlas.get('noblePhantasms',[])]
+    nps=atlas.get('noblePhantasms')or[]
+    if nps:texts.append(nps[0].get('detail',''))
     return '\n'.join(texts)
 
 def _npInfo(atlas):
@@ -127,8 +128,8 @@ def _npInfo(atlas):
 def extractTags(atlas):
     text=_allDetails(atlas)
     tags=set()
-    if('弱体'in text or'弱化'in text)and'解除'in text:tags.add('debuff_clear')
-    if('强化状态'in text and'解除'in text)or'强化解除'in text:tags.add('buff_remove')
+    if re.search(r'解除.{0,8}弱化状态|弱化状态.{0,8}解除',text):tags.add('debuff_clear')
+    if re.search(r'解除.{0,8}强化状态|强化状态.{0,8}解除',text):tags.add('buff_remove')
     if'宝具值'in text and any(k in text for k in('增加','提升','最大化','充能')):tags.add('np_charge')
     if'宝具威力'in text:tags.add('np_damage_buff')
     if'攻击力提升'in text or'攻击力增加'in text:tags.add('attack_buff')
