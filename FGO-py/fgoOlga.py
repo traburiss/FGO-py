@@ -235,6 +235,36 @@ def ceSlotScore(svt,wave,ce):
         score=(1.4 if'np_charge'in tags else 0)+(1.4 if'support'in tags else 0)+(.5 if'survival'in tags else 0)+(.4 if'attack'in tags else 0)+(.3 if'starting_np'in tags else 0)
     return score*wave['weight']
 
+def _ceEffectKey(ce):
+    effect=_norm(ce.get('effect')or'')
+    effect=re.sub(r'\d+','',effect)
+    return re.sub(r'最大[^\]]*$','',effect)
+
+def prepareCEs(box):
+    groups=[]
+    for ce in box.get('craftEssences',[]):
+        name=_norm(ce.get('name')or'')
+        if not name:continue
+        ceid=ce.get('ceId')
+        cost=ce.get('cost')or 0
+        effect=_ceEffectKey(ce)
+        match=None
+        for group in groups:
+            if ceid not in(None,''):
+                if group.get('ceid')==ceid:match=group;break
+            elif group.get('ceid')is None and group['name']==name and group['cost']==cost:
+                old=group['effect']
+                if old==effect or old.startswith(effect)or effect.startswith(old)or difflib.SequenceMatcher(None,old,effect).ratio()>=.9:
+                    match=group;break
+        if match is None:
+            groups.append({'ceid':ceid,'name':name,'cost':cost,'effect':effect,'best':ce})
+            continue
+        old=match['best']
+        if(bool(ce.get('maxLimitBreak')),ce.get('level')or 0)>(bool(old.get('maxLimitBreak')),old.get('level')or 0):
+            match['best']=ce
+        if len(effect)>len(match['effect']):match['effect']=effect
+    return[group['best']for group in groups]
+
 def assignServants(servants,waves):
     score={(wi,si):servantWaveScore(servants[si],waves[wi])for wi in range(len(waves))for si in range(len(servants))}
     prob=pulp.LpProblem('fire_servants',pulp.LpMaximize)
@@ -284,14 +314,7 @@ def planFire(box,costLimit=111):
             filtered+=1
             continue
         servants.append(svt)
-    ces=[]
-    seen_ce=set()
-    for c in box.get('craftEssences',[]):
-        n=_norm(c.get('name')or'')
-        if not n:continue
-        key=c.get('cardKey')or c.get('ceId')or n
-        if key in seen_ce:continue
-        seen_ce.add(key);ces.append(c)
+    ces=prepareCEs(box)
     if len(servants)<30:raise ValueError(f'可用从者不足 30 个（读到 {len(servants)}，已过滤未达标的 {filtered} 个）')
     if len(ces)<30:raise ValueError(f'可用礼装不足 30 张（读到 {len(ces)}）')
     waves=FIRE_WAVES

@@ -80,6 +80,23 @@ class OlgaTest(unittest.TestCase):
             self.assertGreaterEqual(sum(1 for s in team if s['npTarget']in('aoe','st')),2)
             self.assertGreaterEqual(sum(1 for s in team if s['npTarget']=='st'),1)
 
+    def testCEIdentityGroupsLimitBreakCopies(self):
+        box={'craftEssences':[
+            {'name':'黎明','effect':'自身以宝具值已达50%的状态开始战斗&宝具威力提升8%','cost':12,'maxLimitBreak':False,'level':1,'cardKey':'a'},
+            {'name':'黎明','effect':'自身以宝具值已达60%的状态开始战斗&宝具威力提升10%[最大解放]','cost':12,'maxLimitBreak':True,'level':15,'cardKey':'b'},
+            {'name':'女神的闪耀','effect':'斯忒诺(暗匿者)装备,且自身在场时,己方全体的迅指令卡性能提升15%','cost':9,'maxLimitBreak':False,'level':1,'cardKey':'c'},
+            {'name':'女神的闪耀','effect':'尤瑞艾莉(弓兵)装备,且自身在场时,己方全体的技指令卡性能提升15%','cost':9,'maxLimitBreak':False,'level':1,'cardKey':'d'},
+            {'name':'清扫者','effect':'自身的技指令卡性能提升8%&暴击威力提开','cost':9,'maxLimitBreak':False,'level':1,'cardKey':'e'},
+            {'name':'清扫者','effect':'自身的技指令卡性能提升10%&暴击威力提升20%[最大解放]','cost':9,'maxLimitBreak':True,'level':13,'cardKey':'f'},
+        ]}
+        prepared=fgoOlga.prepareCEs(box)
+        self.assertEqual(len(prepared),4)
+        dawn=[c for c in prepared if c['name']=='黎明']
+        self.assertEqual(len(dawn),1)
+        self.assertTrue(dawn[0]['maxLimitBreak'])
+        self.assertEqual(sum(1 for c in prepared if c['name']=='女神的闪耀'),2)
+        self.assertEqual(sum(1 for c in prepared if c['name']=='清扫者'),1)
+
     def testFirePlan(self):
         data=json.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),'fgoGameData.json'),encoding='utf-8'))
         box={'servants':[],'craftEssences':[]}
