@@ -27,16 +27,16 @@ AFFINITY={
 }
 
 FIRE_WAVES=[
- {'wave':1,'enemies':[('caster',177175),('avenger',212390),('caster',174003)],'traits':[],'requires':['debuff_clear'],'weight':1.0,'note':'需要弱体解除（灼伤）；优先光炮'},
- {'wave':2,'enemies':[('assassin',160042),('berserker',239625),('assassin',163729)],'traits':['earth','demonic'],'requires':[],'weight':1.0,'note':'地特攻/魔性特攻有效；建议光炮'},
- {'wave':3,'enemies':[('archer',563305)],'traits':['divine','male'],'requires':[],'weight':1.1,'note':'单体宝具；神性/男性特攻有效；建议枪兵'},
- {'wave':4,'enemies':[('saber',305574),('saber',258069)],'traits':[],'requires':[],'weight':1.0,'note':'两只 Saber，建议同一回合击破；建议光炮'},
- {'wave':5,'enemies':[('berserker',676273)],'traits':[],'requires':['buff_remove'],'weight':1.1,'note':'需要强化解除'},
- {'wave':6,'enemies':[('rider',705024)],'traits':[],'requires':[],'weight':1.0,'card':'buster','note':'Buster 单体宝具有效'},
- {'wave':7,'enemies':[('lancer',846787)],'traits':['dragon','supergiant'],'requires':[],'weight':1.2,'note':'单体 Saber；龙/超巨大特攻有效'},
- {'wave':8,'enemies':[('caster',564300)],'traits':[],'requires':[],'weight':1.0,'note':'单体；骑阶有利'},
- {'wave':9,'enemies':[('foreigner',564003)],'traits':[],'requires':[],'weight':1.2,'note':'单体；Foreigner，AlterEgo/越兽有利'},
- {'wave':10,'enemies':[('beast',177576),('beast',213816),('beast',264552),('beast',329784)],'targets':1,'traits':['beast'],'requires':[],'weight':1.8,'note':'4 条血槽的 Beast；建议强力单体宝具队伍'},
+ {'wave':1,'enemies':[('caster',177175),('avenger',212390),('caster',174003)],'traits':[],'requires':['debuff_clear'],'weight':1.0,'difficulty':2,'note':'需要弱体解除（灼伤）；优先光炮'},
+ {'wave':2,'enemies':[('assassin',160042),('berserker',239625),('assassin',163729)],'traits':['earth','demonic'],'requires':[],'weight':1.0,'difficulty':2,'note':'地特攻/魔性特攻有效；建议光炮'},
+ {'wave':3,'enemies':[('archer',563305)],'traits':['divine','male'],'requires':[],'weight':1.1,'difficulty':3,'note':'单体宝具；神性/男性特攻有效；建议枪兵'},
+ {'wave':4,'enemies':[('saber',305574),('saber',258069)],'traits':[],'requires':[],'weight':1.0,'difficulty':2,'note':'两只 Saber，建议同一回合击破；建议光炮'},
+ {'wave':5,'enemies':[('berserker',676273)],'traits':[],'requires':['buff_remove'],'weight':1.1,'difficulty':3,'note':'需要强化解除'},
+ {'wave':6,'enemies':[('rider',705024)],'traits':[],'requires':[],'weight':1.0,'difficulty':2,'card':'buster','note':'Buster 单体宝具有效'},
+ {'wave':7,'enemies':[('lancer',846787)],'traits':['dragon','supergiant'],'requires':[],'weight':1.2,'difficulty':4,'note':'单体 Saber；龙/超巨大特攻有效'},
+ {'wave':8,'enemies':[('caster',564300)],'traits':[],'requires':[],'weight':1.0,'difficulty':2,'note':'单体；骑阶有利'},
+ {'wave':9,'enemies':[('foreigner',564003)],'traits':[],'requires':[],'weight':1.2,'difficulty':4,'note':'单体；Foreigner，AlterEgo/越兽有利'},
+ {'wave':10,'enemies':[('beast',177576),('beast',213816),('beast',264552),('beast',329784)],'targets':1,'traits':['beast'],'requires':[],'weight':1.8,'difficulty':5,'note':'4 条血槽的 Beast；建议强力单体宝具队伍'},
 ]
 
 CLASS_CN={'saber':'剑阶','archer':'弓阶','lancer':'枪阶','rider':'骑阶','caster':'术阶','assassin':'暗匿者','berserker':'狂战士','shielder':'盾兵','ruler':'裁定者','alterEgo':'AlterEgo','avenger':'复仇者','moonCancer':'月之癌','foreigner':'降临者','pretender':'伪装者','beast':'兽','unBeastOlgaMarie':'越兽'}
@@ -158,6 +158,29 @@ def buildServant(scan,atlas):
         'tags':extractTags(atlas),'scan':scan,'atlas':atlas,
     }
 
+def isServantUsable(svt):
+    level=svt.get('level')or 0
+    maxlevel=svt.get('maxLevel')or level
+    if level<80:return False
+    if maxlevel and level<maxlevel-5:return False
+    skills=[x for x in(svt.get('skills')or[])if x is not None]
+    if len(skills)<3:return False
+    # 技能门槛放宽到最低 4、平均 5；真正的区分交给练度权重。
+    if min(skills)<4:return False
+    if sum(skills)/len(skills)<5:return False
+    return True
+
+def servantReadiness(svt):
+    level=svt.get('level')or 0
+    maxlevel=svt.get('maxLevel')or level
+    skills=[x for x in(svt.get('skills')or[])if x is not None]
+    npLevel=min(5,max(1,svt.get('npLevel')or 1))
+    levelRatio=min(1.0,level/maxlevel)if maxlevel else 0.0
+    absoluteLevel=min(1.0,level/100.0)
+    skillAvg=sum(skills)/len(skills)/10.0 if skills else 0.0
+    skillMin=min(skills)/10.0 if skills else 0.0
+    return levelRatio*.15+absoluteLevel*.25+skillAvg*.40+skillMin*.10+(npLevel/5)*.10
+
 def servantWaveScore(svt,wave):
     enemies=wave['enemies'];classes=[c for c,_ in enemies]
     mult=sum(classAffinity(svt['className'],c)for c in classes)/max(1,len(classes))
@@ -170,7 +193,10 @@ def servantWaveScore(svt,wave):
     support=sum(1 for t in('np_charge','np_damage_buff','attack_buff','card_buff','crit_buff','support')if t in svt['tags'])
     score=mult*2.0+target_match*1.1+card_match*.5+trait_hits*.8+required_hits*2.4
     score+=min(svt['atk']/20000.0,1.5)*.5+(svt['npLevel']/5)*.25+(svt['skillAverage']/10)*.2+support*.08
-    return score*wave['weight']
+    score*=wave['weight']
+    # 练度是所有面的通用优先级；面越难，高练度从者的相对收益越大。
+    difficulty=wave.get('difficulty')or 1
+    return score+servantReadiness(svt)*(.8+.4*difficulty)
 
 def roleLabel(svt,wave):
     labels=[]
@@ -211,6 +237,7 @@ def planFire(box,costLimit=111):
     data=loadData()
     servants=[]
     seen_servants=set()
+    filtered=0
     for scan in box.get('servants',[]):
         atlas=findServant(scan)
         if not atlas:continue
@@ -219,7 +246,11 @@ def planFire(box,costLimit=111):
             logger.warning(f'Duplicate servant skipped: {scan.get("name")} -> {atlas.get("name")}')
             continue
         seen_servants.add(sid)
-        servants.append(buildServant(scan,atlas))
+        svt=buildServant(scan,atlas)
+        if not isServantUsable(svt):
+            filtered+=1
+            continue
+        servants.append(svt)
     ces=[]
     seen_ce=set()
     for c in box.get('craftEssences',[]):
@@ -228,7 +259,7 @@ def planFire(box,costLimit=111):
         key=c.get('cardKey')or c.get('ceId')or n
         if key in seen_ce:continue
         seen_ce.add(key);ces.append(c)
-    if len(servants)<30:raise ValueError(f'可用从者不足 30 个（读到 {len(servants)}）')
+    if len(servants)<30:raise ValueError(f'可用从者不足 30 个（读到 {len(servants)}，已过滤未达标的 {filtered} 个）')
     if len(ces)<30:raise ValueError(f'可用礼装不足 30 张（读到 {len(ces)}）')
     waves=FIRE_WAVES
     # servants assignment
@@ -273,10 +304,10 @@ def planFire(box,costLimit=111):
         for tag,label in(('debuff_clear','弱化解除'),('buff_remove','强化解除')):
             if tag in wave.get('requires',[])and not any(tag in svt['tags']for svt in [slots[k][1]for k in ks]):notes.append(f'⚠ 没有选到{label}')
         plan.append({'wave':wave['wave'],'enemies':wave['enemies'],'team':team,'cost':total,'notes':'；'.join(n for n in notes if n)})
-    return{'boss':'fire','costLimit':costLimit,'waves':plan}
+    return{'boss':'fire','costLimit':costLimit,'waves':plan,'filtered':filtered}
 
 def formatPlan(plan):
-    lines=[f"火所长 规划（COST上限 {plan['costLimit']}，规则/角色加权 v1，非战斗模拟）"]
+    lines=[f"火所长 规划（COST上限 {plan['costLimit']}，规则/角色/练度加权 v2，非战斗模拟；已过滤未达标从者 {plan.get('filtered',0)} 名）"]
     for w in plan['waves']:
         lines.append(f"\n第{w['wave']}面  队伍COST {w['cost']}")
         lines.append('  '+w['notes'])

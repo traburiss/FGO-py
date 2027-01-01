@@ -23,6 +23,28 @@ class OlgaTest(unittest.TestCase):
             matched=fgoOlga.findServant(scan)
             self.assertEqual(str(matched['id']),target)
 
+    def testReadinessFilter(self):
+        self.assertFalse(fgoOlga.isServantUsable({'level':40,'maxLevel':40,'skills':[10,10,10]}))
+        self.assertFalse(fgoOlga.isServantUsable({'level':80,'maxLevel':80,'skills':[1,1,1]}))
+        self.assertFalse(fgoOlga.isServantUsable({'level':90,'maxLevel':90,'skills':[10,10,3]}))
+        self.assertFalse(fgoOlga.isServantUsable({'level':90,'maxLevel':90,'skills':[4,4,4]}))
+        self.assertTrue(fgoOlga.isServantUsable({'level':110,'maxLevel':112,'skills':[10,10,10]}))
+        self.assertTrue(fgoOlga.isServantUsable({'level':80,'maxLevel':80,'skills':[6,7,6]}))
+        self.assertTrue(fgoOlga.isServantUsable({'level':90,'maxLevel':90,'skills':[4,5,6]}))
+
+    def testReadinessPriority(self):
+        strong={'level':100,'maxLevel':100,'skills':[10,10,10],'npLevel':5}
+        weak={'level':80,'maxLevel':80,'skills':[5,5,5],'npLevel':1}
+        self.assertGreater(fgoOlga.servantReadiness(strong),fgoOlga.servantReadiness(weak))
+        common={'className':'berserker','npTarget':'st','npCard':'buster','atk':12000,'tags':set()}
+        strong={**common,**strong,'skillAverage':10}
+        weak={**common,**weak,'skillAverage':5}
+        easy=dict(fgoOlga.FIRE_WAVES[0],difficulty=1)
+        hard=dict(easy,difficulty=5)
+        easyGain=fgoOlga.servantWaveScore(strong,easy)-fgoOlga.servantWaveScore(weak,easy)
+        hardGain=fgoOlga.servantWaveScore(strong,hard)-fgoOlga.servantWaveScore(weak,hard)
+        self.assertGreater(hardGain,easyGain)
+
     def testFirePlan(self):
         data=json.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),'fgoGameData.json'),encoding='utf-8'))
         box={'servants':[],'craftEssences':[]}
