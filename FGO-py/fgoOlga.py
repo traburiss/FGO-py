@@ -148,7 +148,7 @@ def buildServant(scan,atlas):
     atk=atlas.get('atkMax')or 0
     if atlas.get('atkGrowth')and 0<level<=len(atlas['atkGrowth']):atk=atlas['atkGrowth'][level-1]
     skills=scan.get('skills')or[]
-    skillavg=sum((x or 0)for x in skills)/len(skills)if skills else 10
+    skillavg=sum((x or 0)for x in skills)/len(skills)if skills else 0
     return {
         'name':scan.get('name')or atlas.get('name'),
         'className':atlas.get('className')or'',
@@ -163,11 +163,7 @@ def isServantUsable(svt):
     maxlevel=svt.get('maxLevel')or level
     if level<80:return False
     if maxlevel and level<maxlevel-5:return False
-    skills=[x for x in(svt.get('skills')or[])if x is not None]
-    if len(skills)<3:return False
-    # 技能门槛放宽到最低 4、平均 5；真正的区分交给练度权重。
-    if min(skills)<4:return False
-    if sum(skills)/len(skills)<5:return False
+    # 技能不设硬门槛，只参与练度优先级；扫描缺失技能也不会阻止计算。
     return True
 
 def servantReadiness(svt):
@@ -181,7 +177,11 @@ def servantReadiness(svt):
     skillMin=min(skills)/10.0 if skills else 0.0
     return levelRatio*.15+absoluteLevel*.25+skillAvg*.40+skillMin*.10+(npLevel/5)*.10
 
-def servantWaveScore(svt,wave):
+def servantStrength(svt):
+    atk=svt.get('atk')or 0
+    return servantReadiness(svt)*10+min(atk/20000.0,1.5)*.5
+
+def servantWaveFit(svt,wave):
     enemies=wave['enemies'];classes=[c for c,_ in enemies]
     mult=sum(classAffinity(svt['className'],c)for c in classes)/max(1,len(classes))
     mult*=CLASS_ATK.get(svt['className'],1.0)
@@ -192,11 +192,13 @@ def servantWaveScore(svt,wave):
     required_hits=sum(1 for t in wave.get('requires',[])if t in svt['tags'])
     support=sum(1 for t in('np_charge','np_damage_buff','attack_buff','card_buff','crit_buff','support')if t in svt['tags'])
     score=mult*2.0+target_match*1.1+card_match*.5+trait_hits*.8+required_hits*2.4
-    score+=min(svt['atk']/20000.0,1.5)*.5+(svt['npLevel']/5)*.25+(svt['skillAverage']/10)*.2+support*.08
-    score*=wave['weight']
-    # 练度是所有面的通用优先级；面越难，高练度从者的相对收益越大。
+    return score+support*.08
+
+def servantWaveScore(svt,wave):
+    # 强度是主优先级；适性是次级。面越难，强度权重越高。
     difficulty=wave.get('difficulty')or 1
-    return score+servantReadiness(svt)*(.8+.4*difficulty)
+    strength_weight=.4+.4*difficulty
+    return servantWaveFit(svt,wave)*wave['weight']+servantStrength(svt)*strength_weight
 
 def roleLabel(svt,wave):
     labels=[]
@@ -233,6 +235,37 @@ def ceSlotScore(svt,wave,ce):
         score=(1.4 if'np_charge'in tags else 0)+(1.4 if'support'in tags else 0)+(.5 if'survival'in tags else 0)+(.4 if'attack'in tags else 0)+(.3 if'starting_np'in tags else 0)
     return score*wave['weight']
 
+def assignServants(servants,waves):
+    score={(wi,si):servantWaveScore(servants[si],waves[wi])for wi in range(len(waves))for si in range(len(servants))}
+    prob=pulp.LpProblem('fire_servants',pulp.LpMaximize)
+    x={(wi,si):pulp.LpVariable(f'x_{wi}_{si}',cat='Binary')for wi in range(len(waves))for si in range(len(servants))}
+    for wi in range(len(waves)):prob+=pulp.lpSum(x[wi,si]for si in range(len(servants)))==3
+    for si in range(len(servants)):prob+=pulp.lpSum(x[wi,si]for wi in range(len(waves)))<=1
+    offensive=[si for si in range(len(servants))if servants[si].get('npTarget')in('aoe','st')]
+    need_off=min(2,len(offensive)//max(1,len(waves)))
+    single=[si for si in range(len(servants))if servants[si].get('npTarget')=='st']
+    single_waves=[wi for wi,wave in enumerate(waves)if wave.get('targets',len(wave['enemies']))==1]
+    need_single=1 if len(single)>=len(single_waves)else 0
+    for wi,wave in enumerate(waves):
+        for tag in wave.get('requires',[]):
+            eligible=[si for si in range(len(servants))if tag in servants[si]['tags']]
+            if eligible:prob+=pulp.lpSum(x[wi,si]for si in eligible)>=1
+        if need_off:prob+=pulp.lpSum(x[wi,si]for si in offensive)>=need_off
+        if need_single and wi in single_waves:prob+=pulp.lpSum(x[wi,si]for si in single)>=1
+    groups={}
+    for wi,wave in enumerate(waves):
+        groups.setdefault(wave.get('difficulty')or 1,[]).append(wi)
+    # 按难度从高到低逐级锁定最优解：第 10 面先选人，然后第 7/9 面，依次到最简单的面。
+    for difficulty in sorted(groups,reverse=True):
+        expr=pulp.lpSum(score[wi,si]*x[wi,si]for wi in groups[difficulty]for si in range(len(servants)))
+        prob.setObjective(expr)
+        status=prob.solve(pulp.PULP_CBC_CMD(msg=False))
+        if pulp.LpStatus[status]!='Optimal':raise RuntimeError(f'从者整数规划失败（难度 {difficulty}）: {pulp.LpStatus[status]}')
+        best=pulp.value(expr)
+        logger.info(f'Olga difficulty {difficulty}: {best:.2f}')
+        prob+=expr>=best-1e-4
+    return[[servants[si]for si in range(len(servants))if pulp.value(x[wi,si])>.5]for wi in range(len(waves))]
+
 def planFire(box,costLimit=111):
     data=loadData()
     servants=[]
@@ -262,19 +295,7 @@ def planFire(box,costLimit=111):
     if len(servants)<30:raise ValueError(f'可用从者不足 30 个（读到 {len(servants)}，已过滤未达标的 {filtered} 个）')
     if len(ces)<30:raise ValueError(f'可用礼装不足 30 张（读到 {len(ces)}）')
     waves=FIRE_WAVES
-    # servants assignment
-    prob=pulp.LpProblem('fire_servants',pulp.LpMaximize)
-    x={(wi,si):pulp.LpVariable(f'x_{wi}_{si}',cat='Binary')for wi in range(len(waves))for si in range(len(servants))}
-    prob+=pulp.lpSum(servantWaveScore(servants[si],waves[wi])*x[wi,si]for wi in range(len(waves))for si in range(len(servants)))
-    for wi in range(len(waves)):prob+=pulp.lpSum(x[wi,si]for si in range(len(servants)))==3
-    for si in range(len(servants)):prob+=pulp.lpSum(x[wi,si]for wi in range(len(waves)))<=1
-    for wi,wave in enumerate(waves):
-        for tag in wave.get('requires',[]):
-            eligible=[si for si in range(len(servants))if tag in servants[si]['tags']]
-            if eligible:prob+=pulp.lpSum(x[wi,si]for si in eligible)>=1
-    status=prob.solve(pulp.PULP_CBC_CMD(msg=False))
-    if pulp.LpStatus[status]!='Optimal':raise RuntimeError(f'从者整数规划失败: {pulp.LpStatus[status]}')
-    chosen=[[servants[si]for si in range(len(servants))if pulp.value(x[wi,si])>.5]for wi in range(len(waves))]
+    chosen=assignServants(servants,waves)
     # CE assignment
     slots=[]
     for wi,team in enumerate(chosen):
@@ -307,7 +328,7 @@ def planFire(box,costLimit=111):
     return{'boss':'fire','costLimit':costLimit,'waves':plan,'filtered':filtered}
 
 def formatPlan(plan):
-    lines=[f"火所长 规划（COST上限 {plan['costLimit']}，规则/角色/练度加权 v2，非战斗模拟；已过滤未达标从者 {plan.get('filtered',0)} 名）"]
+    lines=[f"火所长 规划（COST上限 {plan['costLimit']}，规则/角色/练度加权 v3，按难度优先分配，非战斗模拟；已过滤未达标从者 {plan.get('filtered',0)} 名）"]
     for w in plan['waves']:
         lines.append(f"\n第{w['wave']}面  队伍COST {w['cost']}")
         lines.append('  '+w['notes'])

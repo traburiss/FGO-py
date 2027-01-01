@@ -25,12 +25,13 @@ class OlgaTest(unittest.TestCase):
 
     def testReadinessFilter(self):
         self.assertFalse(fgoOlga.isServantUsable({'level':40,'maxLevel':40,'skills':[10,10,10]}))
-        self.assertFalse(fgoOlga.isServantUsable({'level':80,'maxLevel':80,'skills':[1,1,1]}))
-        self.assertFalse(fgoOlga.isServantUsable({'level':90,'maxLevel':90,'skills':[10,10,3]}))
-        self.assertFalse(fgoOlga.isServantUsable({'level':90,'maxLevel':90,'skills':[4,4,4]}))
+        self.assertTrue(fgoOlga.isServantUsable({'level':80,'maxLevel':80,'skills':[1,1,1]}))
+        self.assertTrue(fgoOlga.isServantUsable({'level':90,'maxLevel':90,'skills':[10,10,3]}))
+        self.assertTrue(fgoOlga.isServantUsable({'level':90,'maxLevel':90,'skills':[4,4,4]}))
         self.assertTrue(fgoOlga.isServantUsable({'level':110,'maxLevel':112,'skills':[10,10,10]}))
         self.assertTrue(fgoOlga.isServantUsable({'level':80,'maxLevel':80,'skills':[6,7,6]}))
         self.assertTrue(fgoOlga.isServantUsable({'level':90,'maxLevel':90,'skills':[4,5,6]}))
+        self.assertTrue(fgoOlga.isServantUsable({'level':80,'maxLevel':80,'skills':[]}))
 
     def testReadinessPriority(self):
         strong={'level':100,'maxLevel':100,'skills':[10,10,10],'npLevel':5}
@@ -44,6 +45,40 @@ class OlgaTest(unittest.TestCase):
         easyGain=fgoOlga.servantWaveScore(strong,easy)-fgoOlga.servantWaveScore(weak,easy)
         hardGain=fgoOlga.servantWaveScore(strong,hard)-fgoOlga.servantWaveScore(weak,hard)
         self.assertGreater(hardGain,easyGain)
+
+    def testDifficultyPriority(self):
+        def servant(name,level,skills):
+            return {'name':name,'className':'berserker','level':level,'maxLevel':level,'skills':skills,
+                    'skillAverage':sum(skills)/len(skills),'npLevel':1,'cost':0,'atk':10000,
+                    'npTarget':'st','npCard':'buster','tags':set()}
+        servants=[servant('A',100,[10,10,10]),servant('B',100,[9,10,10]),servant('C',100,[8,9,10]),
+                  servant('D',80,[5,5,5]),servant('E',80,[4,4,4]),servant('F',80,[1,1,1])]
+        waves=[
+            {'wave':1,'enemies':[('saber',1)],'targets':1,'traits':[],'requires':[],'weight':1.0,'difficulty':1,'note':''},
+            {'wave':2,'enemies':[('saber',1)],'targets':1,'traits':[],'requires':[],'weight':1.0,'difficulty':5,'note':''},
+        ]
+        chosen=fgoOlga.assignServants(servants,waves)
+        self.assertEqual({s['name']for s in chosen[1]},{'A','B','C'})
+        self.assertEqual({s['name']for s in chosen[0]},{'D','E','F'})
+
+    def testTeamCompositionConstraints(self):
+        def servant(name,npTarget,level,skills):
+            return {'name':name,'className':'berserker','level':level,'maxLevel':level,'skills':skills,
+                    'skillAverage':sum(skills)/len(skills),'npLevel':1,'cost':0,'atk':10000,
+                    'npTarget':npTarget,'npCard':'buster','tags':set()}
+        servants=[
+            servant('AOE1','aoe',100,[10,10,10]),servant('AOE2','aoe',90,[8,8,8]),
+            servant('ST1','st',95,[9,9,9]),servant('ST2','st',85,[7,7,7]),
+            servant('SUP1',None,100,[10,10,10]),servant('SUP2',None,100,[10,10,10]),
+        ]
+        waves=[
+            {'wave':1,'enemies':[('saber',1)],'targets':1,'traits':[],'requires':[],'weight':1.0,'difficulty':1,'note':''},
+            {'wave':2,'enemies':[('saber',1)],'targets':1,'traits':[],'requires':[],'weight':1.0,'difficulty':5,'note':''},
+        ]
+        chosen=fgoOlga.assignServants(servants,waves)
+        for team in chosen:
+            self.assertGreaterEqual(sum(1 for s in team if s['npTarget']in('aoe','st')),2)
+            self.assertGreaterEqual(sum(1 for s in team if s['npTarget']=='st'),1)
 
     def testFirePlan(self):
         data=json.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),'fgoGameData.json'),encoding='utf-8'))

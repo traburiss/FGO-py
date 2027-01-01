@@ -102,7 +102,7 @@ class OlgaDialog(QDialog):
             QMessageBox.warning(self,'FGO-py',msg)
         else:
             self.planText.setPlainText(fgoOlga.formatPlan(plan))
-            self.status.setText('计算完成；结果为 v2 规则/角色/练度加权规划，不是战斗模拟')
+            self.status.setText('计算完成；结果为 v3 规则/角色/练度加权规划，按难度优先分配，不是战斗模拟')
     def copyPlan(self):
         text=self.planText.toPlainText()
         if text:
